@@ -1,9 +1,10 @@
 import * as v from 'valibot'
 import { validateNoDuplicateDeadnames, validateNoRecursiveMappings, validateNoSelfMappings, validURLMatcher } from './validations'
 
-const trimmedString = v.pipe(v.string(), v.trim(), v.nonEmpty())
+const trimmedStringNonEmpty = v.pipe(v.string(), v.trim(), v.nonEmpty())
+const trimmedString = v.pipe(v.string(), v.trim())
 export const trimmedEmail = v.pipe(trimmedString, v.email())
-const NameTuple = v.tuple([trimmedString, trimmedString])
+const NameTuple = v.tuple([trimmedStringNonEmpty, trimmedString])
 const EmailTuple = v.tuple([trimmedEmail, trimmedEmail])
 const validURL = v.pipe(trimmedString, v.check(url => validURLMatcher.match(url), 'Invalid URL'))
 const validAllowBlockListUrl = v.pipe(validURL, v.maxLength(253, 'Domain name is too long'))
