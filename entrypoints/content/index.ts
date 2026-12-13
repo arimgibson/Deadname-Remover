@@ -122,7 +122,7 @@ async function configureAndRunProcessor({
   const highlightChanged = previousEnabled && previousHighlight !== config.highlightReplacedNames
   const customHighlightColorChanged = previousEnabled && (
     previousCustomHighlightColor?.background !== config.customHighlightColor?.background
-    || previousCustomHighlightColor?.text !== config.customHighlightColor?.text
+    || previousCustomHighlightColor?.color !== config.customHighlightColor?.color
   )
 
   if (namesChanged) {

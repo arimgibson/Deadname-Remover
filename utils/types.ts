@@ -1,5 +1,11 @@
 import * as v from 'valibot'
-import { validateNoDuplicateDeadnames, validateNoRecursiveMappings, validateNoSelfMappings, validURLMatcher } from './validations'
+import {
+  validateNoDuplicateDeadnames,
+  validateNoRecursiveMappings,
+  validateNoSelfMappings,
+  validURLMatcher,
+  getHighlightCssSafetyError,
+} from './validations'
 
 const trimmedString = v.pipe(v.string(), v.trim(), v.nonEmpty())
 export const trimmedEmail = v.pipe(trimmedString, v.email())
@@ -44,10 +50,21 @@ export const themes = [{
   value: 'high-contrast',
 }] as const
 
-const hexColor = v.pipe(v.string(), v.hexColor('Invalid hex color'))
+// Only checks that the value is safe, not whether this browser understands it. Otherwise a value that one
+// browser doesn't support would stop every other setting from saving.
+const highlightCssValue = v.pipe(
+  v.string(),
+  v.trim(),
+  v.rawCheck(({ dataset, addIssue }) => {
+    if (!dataset.typed) return
+    const error = getHighlightCssSafetyError(dataset.value)
+    if (error) addIssue({ message: error })
+  }),
+)
+// Keys are named after the CSS properties they set
 export const CustomHighlightColorSchema = v.object({
-  background: hexColor,
-  text: hexColor,
+  background: highlightCssValue,
+  color: highlightCssValue,
 })
 export type CustomHighlightColor = v.InferOutput<typeof CustomHighlightColorSchema>
 

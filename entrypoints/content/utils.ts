@@ -63,6 +63,8 @@ export function setStyle({
 
   const style: Element = document.createElement('style')
   style.setAttribute('deadname', '')
+  // Shown in the DOM so users/developers can tell where this styling comes from
+  style.textContent = '/* Styling for the Deadname Remover extension. Selection based on attribute to avoid styling conflicts based on class. */'
   document.head.appendChild(style)
 
   const { background, color } = getReplacedNameHighlightStyle({
@@ -74,14 +76,11 @@ export function setStyle({
   // Add CSS rules directly to the style element
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   const sheet = (style as HTMLStyleElement).sheet!
-  sheet.insertRule(`
-    /* Styling for the Deadname Remover extension. Selection based on attribute to avoid styling conflicts based on class. */
-    span[deadname] {
-      all: unset !important;
-      background: ${background} !important;
-      color: ${color} !important;
-    }
-  `)
+  const ruleIndex = sheet.insertRule('span[deadname] { all: unset !important; }')
+  // Set values through the CSSOM rather than string interpolation, less chance of injection
+  const rule = sheet.cssRules[ruleIndex] as CSSStyleRule
+  rule.style.setProperty('background', background, 'important')
+  rule.style.setProperty('color', color, 'important')
 }
 
 /**

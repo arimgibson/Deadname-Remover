@@ -27,12 +27,13 @@
     errorLog,
     getReplacedNameHighlightStyle,
   } from '@/utils'
-  import type { UserSettings } from '@/utils/types'
+  import { getHighlightCssError } from '@/utils/validations'
+  import type { UserSettings, CustomHighlightColor } from '@/utils/types'
   import { themes } from '@/utils/types'
   import {
     generalSettingKeys,
     siteFilteringSettingKeys,
-    defaultCustomHighlightColor,
+    getDefaultCustomHighlightColor,
   } from '@/utils/constants'
   import toast, { Toaster } from 'svelte-french-toast'
   import 'text-security/text-security-disc.css'
@@ -44,6 +45,7 @@
   import FaqModal from './components/FaqModal.svelte'
   import NameMappings from './components/NameMappings.svelte'
   import TagInput from './components/TagInput.svelte'
+  import HighlightCssEditor from './components/HighlightCssEditor.svelte'
 
   let settings = $state<UserSettings>(defaultSettings)
   let initialSettings = $state<UserSettings | null>(null)
@@ -88,11 +90,30 @@
 
   let captureShortcut = $state(false)
 
-  const highlightPreviewStyle = $derived(getReplacedNameHighlightStyle({
-    theme: settings.theme,
-    highlight: settings.highlightReplacedNames,
-    customHighlightColor: settings.customHighlightColor,
-  }))
+  // Each is null when valid or when not customizing (following the theme)
+  const customHighlightErrors = $derived({
+    background: settings.customHighlightColor && getHighlightCssError('background', settings.customHighlightColor.background),
+    color: settings.customHighlightColor && getHighlightCssError('color', settings.customHighlightColor.color),
+  })
+  const customHighlightInvalid = $derived(Boolean(customHighlightErrors.background ?? customHighlightErrors.color))
+
+  // Keep the preview on the last valid custom value while mid-edit (e.g. an unclosed gradient) instead of
+  // flashing back to the theme. A plain (non-reactive) variable is intentional: it only remembers the prior result.
+  let lastValidCustomHighlightColor: CustomHighlightColor | null = null
+  const highlightPreviewStyle = $derived.by(() => {
+    const custom = settings.customHighlightColor
+    const prev = lastValidCustomHighlightColor
+    lastValidCustomHighlightColor = custom && {
+      background: customHighlightErrors.background ? prev?.background ?? custom.background : custom.background,
+      color: customHighlightErrors.color ? prev?.color ?? custom.color : custom.color,
+    }
+
+    return getReplacedNameHighlightStyle({
+      theme: settings.theme,
+      highlight: settings.highlightReplacedNames,
+      customHighlightColor: lastValidCustomHighlightColor,
+    })
+  })
 
   // svelte-ignore non_reactive_update
   let allowlistTagInput: TagInput
@@ -375,40 +396,22 @@
                   >Custom Highlight Color</legend
                 >
                 {#if settings.customHighlightColor}
-                  <div class="flex items-center gap-2">
-                    <label for="custom-highlight-background" class="text-sm text-gray-500">Background</label>
-                    <input
-                      type="color"
-                      id="custom-highlight-background"
-                      class="input input-sm h-8 w-12 cursor-pointer p-0.5"
-                      bind:value={settings.customHighlightColor.background}
-                      aria-describedby="custom-highlight-color-description"
-                    />
-                    <label for="custom-highlight-text" class="text-sm text-gray-500">Text</label>
-                    <input
-                      type="color"
-                      id="custom-highlight-text"
-                      class="input input-sm h-8 w-12 cursor-pointer p-0.5"
-                      bind:value={settings.customHighlightColor.text}
-                      aria-describedby="custom-highlight-color-description"
-                    />
-                    <button
-                      type="button"
-                      class="text-gray-500 hover:text-gray-700"
-                      onclick={() => {
-                        settings.customHighlightColor = null
-                      }}
-                      aria-label="Clear custom highlight color"
-                    >
-                      <i class="i-material-symbols:refresh text-lg" aria-hidden="true"></i>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    class="text-gray-500 hover:text-gray-700 text-sm flex items-center gap-1"
+                    onclick={() => {
+                      settings.customHighlightColor = null
+                    }}
+                  >
+                    <i class="i-material-symbols:refresh text-lg" aria-hidden="true"></i>
+                    Reset to theme
+                  </button>
                 {:else}
                   <button
                     type="button"
                     class="text-gray-500 hover:text-gray-700 text-sm"
                     onclick={() => {
-                      settings.customHighlightColor = { ...defaultCustomHighlightColor }
+                      settings.customHighlightColor = getDefaultCustomHighlightColor(settings.theme)
                     }}
                     aria-describedby="custom-highlight-color-description"
                   >
@@ -416,19 +419,29 @@
                   </button>
                 {/if}
               </div>
-            </fieldset>
-            <p
-              id="custom-highlight-color-description"
-              class="text-sm text-gray-500 mt-2"
-            >
-              Replaces the theme's highlight background and text colors.
-            </p>
-            {#if !settings.highlightReplacedNames}
-              <p class="text-sm text-amber-700 mt-1 flex items-center gap-2">
-                <WarningIcon class="shrink-0" />
-                Highlight Replaced Names is off, so these colors won't show on pages.
+              <p
+                id="custom-highlight-color-description"
+                class="text-sm text-gray-500 mt-2"
+              >
+                Replaces the theme's highlight with your own CSS. Background accepts colors and gradients; text color accepts colors only.
               </p>
-            {/if}
+              {#if !settings.highlightReplacedNames}
+                <p class="text-sm text-amber-700 mt-1 flex items-center gap-2">
+                  <WarningIcon class="shrink-0" />
+                  Highlight Replaced Names is off, so these colors won't show on pages.
+                </p>
+              {/if}
+              {#if settings.customHighlightColor}
+                <HighlightCssEditor
+                  value={settings.customHighlightColor}
+                  errors={customHighlightErrors}
+                  describedBy="custom-highlight-color-description"
+                  onUpdate={(value: CustomHighlightColor) => {
+                    settings.customHighlightColor = value
+                  }}
+                />
+              {/if}
+            </fieldset>
             <figure class="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
               <figcaption class="text-xs text-gray-500 mb-1">Preview</figcaption>
               <p class="text-base text-gray-700">
@@ -672,7 +685,12 @@
       </section>
 
       <!-- Save Button -->
-      <button type="submit" class="btn solid w-full" aria-label="Save settings">
+      <button
+        type="submit"
+        class="btn solid w-full"
+        aria-label="Save settings"
+        disabled={customHighlightInvalid}
+      >
         Save Settings
       </button>
     </form>

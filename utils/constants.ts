@@ -93,7 +93,12 @@ export const highlightBackgroundByTheme = {
 
 export const defaultHighlightTextColor = 'black'
 
-export const defaultCustomHighlightColor: CustomHighlightColor = {
-  background: '#808080',
-  text: '#000000',
+/**
+ * Current theme's look, so user can tweak from it rather than start from scratch.
+ */
+export function getDefaultCustomHighlightColor(theme: UserSettings['theme']): CustomHighlightColor {
+  return {
+    background: highlightBackgroundByTheme[theme],
+    color: defaultHighlightTextColor,
+  }
 }

@@ -2,6 +2,8 @@
 import type { Difference } from 'microdiff'
 import { type Names, UserSettings, type CustomHighlightColor } from './types'
 import { getConfig, setConfig } from '@/services/configService'
+import { getDefaultCustomHighlightColor } from './constants'
+import { isValidHighlightCss } from './validations'
 
 export async function debugLog(message: string, ...data: unknown[]) {
   const { hideDebugInfo } = await getConfig()
@@ -180,14 +182,17 @@ export function getReplacedNameHighlightStyle({
   theme: UserSettings['theme']
   highlight: boolean
   customHighlightColor: CustomHighlightColor | null
-}): { background: string, color: string } {
+}): CustomHighlightColor {
   if (!highlight) {
     return { background: 'none', color: 'inherit' }
   }
 
+  // Fallback to theme default if custom color is invalid
+  const themeDefault = getDefaultCustomHighlightColor(theme)
+  const custom = customHighlightColor
   return {
-    background: customHighlightColor?.background ?? highlightBackgroundByTheme[theme],
-    color: customHighlightColor?.text ?? defaultHighlightTextColor,
+    background: custom && isValidHighlightCss('background', custom.background) ? custom.background : themeDefault.background,
+    color: custom && isValidHighlightCss('color', custom.color) ? custom.color : themeDefault.color,
   }
 }
 
