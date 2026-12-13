@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 import type { Difference } from 'microdiff'
-import { type Names, UserSettings } from './types'
+import { type Names, UserSettings, type CustomHighlightColor } from './types'
 import { getConfig, setConfig } from '@/services/configService'
+import { getDefaultCustomHighlightColor } from './constants'
+import { isValidHighlightCss } from './validations'
 
 export async function debugLog(message: string, ...data: unknown[]) {
   const { hideDebugInfo } = await getConfig()
@@ -170,4 +172,45 @@ export async function registerKeyboardShortcut({
   document.addEventListener('keydown', listener, true)
 
   return listener
+}
+
+export function getReplacedNameHighlightStyle({
+  theme,
+  highlight,
+  customHighlightColor,
+}: {
+  theme: UserSettings['theme']
+  highlight: boolean
+  customHighlightColor: CustomHighlightColor | null
+}): CustomHighlightColor {
+  if (!highlight) {
+    return { background: 'none', color: 'inherit' }
+  }
+
+  // Fallback to theme default if custom color is invalid
+  const themeDefault = getDefaultCustomHighlightColor(theme)
+  const custom = customHighlightColor
+  return {
+    background: custom && isValidHighlightCss('background', custom.background) ? custom.background : themeDefault.background,
+    color: custom && isValidHighlightCss('color', custom.color) ? custom.color : themeDefault.color,
+  }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Recursively fills keys missing from `value` with those from `defaults`.
+ * Only plain objects are merged; arrays, null, and other values in `value` are kept as-is.
+ */
+export function mergeDefaults<T>(defaults: T, value: T): T {
+  if (value === undefined) return defaults
+  if (!isPlainObject(defaults) || !isPlainObject(value)) return value
+
+  const merged: Record<string, unknown> = { ...value }
+  for (const key of Object.keys(defaults)) {
+    merged[key] = mergeDefaults(defaults[key], value[key])
+  }
+  return merged as T
 }

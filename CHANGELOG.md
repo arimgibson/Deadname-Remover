@@ -2,6 +2,8 @@
 
 ## v2.4.0
 
+- Added optional custom highlight CSS setting (supports gradients) that overrides the theme's highlight background and text color on replaced names
+- Fixed settings failing to save when synced from a device running an older version of the extension
 - Fixed replaced names causing odd spacing on some websites by using `<span>` instead of `<mark>` for replaced names
 
 ## v2.3.1

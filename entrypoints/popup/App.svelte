@@ -28,10 +28,25 @@
   let parsingStatus = $state<ParsingStatus | null>(null)
   let showMatchDetails = $state(false)
 
-  const regularSettings = generalSettingKeys.filter(setting => !setting.advanced)
-  const settingsToShow = [
-    ...regularSettings,
+  const availableSettings = [
+    ...generalSettingKeys.filter(setting => !setting.advanced),
     ...siteFilteringSettingKeys,
+  ]
+  type PopupSetting = (typeof availableSettings)[number]
+  type PopupSettingValue = PopupSetting['value']
+
+  const popupOrder: PopupSettingValue[] = [
+    'enabled',
+    'defaultAllowMode',
+    'highlightReplacedNames',
+    'stealthMode',
+    'blockContentBeforeDone',
+    'syncSettingsAcrossDevices',
+  ]
+
+  const settingsToShow: PopupSetting[] = [
+    ...popupOrder.flatMap(value => availableSettings.find(setting => setting.value === value) ?? []),
+    ...availableSettings.filter(setting => !popupOrder.includes(setting.value)),
   ]
 
   onMount(() => {
