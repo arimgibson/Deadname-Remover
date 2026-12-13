@@ -178,8 +178,7 @@ export class TextProcessor {
       replacements.forEach((replacement, pattern) => {
         if (pattern.test(document.title)) {
           document.title = document.title.replace(pattern, match =>
-            caseMatchReplacement(match, replacement),
-          )
+            caseMatchReplacement(match, replacement))
           this.metrics.replacementsMade++
         }
       })
@@ -299,8 +298,7 @@ export class TextProcessor {
           let newValue = value
           replacements.forEach((replacement, pattern) => {
             newValue = newValue.replaceAll(pattern, match =>
-              caseMatchReplacement(match, replacement),
-            )
+              caseMatchReplacement(match, replacement))
           })
 
           if (newValue !== value) {

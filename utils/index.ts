@@ -22,8 +22,7 @@ export function errorLog(message: string, ...data: unknown[]) {
 export function filterEmptyArraysFromDiff(diff: Difference[]) {
   return diff.filter(change =>
     change.type !== 'CREATE'
-    || !(Array.isArray(change.value) && change.value[0] === '' && change.value[1] === ''),
-  )
+    || !(Array.isArray(change.value) && change.value[0] === '' && change.value[1] === ''))
 }
 
 /**
@@ -157,8 +156,7 @@ export async function registerKeyboardShortcut({
       && event.altKey === toggleKeybinding.alt
       && event.ctrlKey === toggleKeybinding.ctrl
       && event.shiftKey === toggleKeybinding.shift
-      && event.metaKey === toggleKeybinding.meta
-    ) {
+      && event.metaKey === toggleKeybinding.meta) {
       event.preventDefault()
       void (async () => {
         await debugLog(`toggle keybinding pressed, ${config.enabled ? 'disabling' : 'enabling'}`)

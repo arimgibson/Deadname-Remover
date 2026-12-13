@@ -44,7 +44,7 @@
     "@iconify-json/material-symbols": "^1.2.89",
     "@iconify-json/twemoji": "^1.2.5",
     "@onu-ui/preset": "^1.1.5",
-    "@stylistic/eslint-plugin": "^5.10.0",
+    "@stylistic/eslint-plugin": "^6.1.0",
     "@types/chrome": "^0.2.7",
     "@typescript-eslint/parser": "^8.67.0",
     "@wxt-dev/module-svelte": "^2.0.5",

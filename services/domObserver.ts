@@ -126,8 +126,7 @@ export class DOMObserver {
           scheduled = false
 
           const deduped = rootsArray.filter(root =>
-            !rootsArray.some(other => other !== root && other.contains(root)),
-          )
+            !rootsArray.some(other => other !== root && other.contains(root)))
 
           observerForThisFlush.disconnect()
           try {
