@@ -1,7 +1,6 @@
 {
   "extends": "./.wxt/tsconfig.json",
   "compilerOptions": {
-    "types": ["chrome"],
     "useDefineForClassFields": true,
     "allowJs": true,
     "checkJs": true,

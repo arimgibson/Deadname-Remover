@@ -6,7 +6,7 @@ import { siteFiltering, type ParsingStatusInput } from '@/services/siteFiltering
 import { errorLog } from '@/utils'
 import type { Message, ParsingStatus } from '@/utils/types'
 
-const activeTabIdItem = storage.defineItem<number | null>('local:activeTabId', { defaultValue: null })
+const activeTabIdItem = storage.defineItem<number | null>('local:activeTabId')
 
 export default defineBackground({
   main: () => {

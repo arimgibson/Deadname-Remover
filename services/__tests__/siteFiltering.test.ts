@@ -8,7 +8,7 @@ const mockLocation = {
   pathname: '',
 }
 
-Object.defineProperty(global, 'window', {
+Object.defineProperty(globalThis, 'window', {
   value: {
     location: mockLocation,
   },
