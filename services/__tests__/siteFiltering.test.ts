@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { describe, expect, it, beforeEach } from 'vitest'
 import { normalizeSiteHostname, SiteFiltering } from '../siteFiltering'
 import type { UserSettings } from '@/utils/types'
 
@@ -44,7 +44,6 @@ describe('SiteFiltering', () => {
 
   beforeEach(() => {
     siteFiltering = new SiteFiltering()
-    vi.clearAllMocks()
   })
 
   describe('getMostSpecificMatch', () => {
