@@ -5,6 +5,7 @@ import {
   type UserSettingsStorageVersion2,
   type UserSettingsStorageVersion3,
   type UserSettingsStorageVersion4,
+  type UserSettingsStorageVersion5,
 } from '@/utils/types'
 import { storage } from '#imports'
 import { browser } from 'wxt/browser'
@@ -18,7 +19,8 @@ import { removeSelfMappings, removeRecursiveMappings } from '@/utils/migrations'
 // Version 3: Added hideDebugInfo (v2.0.4)
 // Version 4: Added email names and toggleKeybinding (v2.1.0)
 // Version 5: Added allowlist, blocklist, and defaultAllowMode (v2.2.0)
-const CURRENT_CONFIG_VERSION = 5
+// Version 6: Added customHighlightColor (v2.4.0)
+const CURRENT_CONFIG_VERSION = 6
 
 export const defaultSettings: UserSettings = {
   names: {
@@ -35,6 +37,7 @@ export const defaultSettings: UserSettings = {
   highlightReplacedNames: true,
   syncSettingsAcrossDevices: false,
   theme: 'trans',
+  customHighlightColor: null,
   toggleKeybinding: null,
   allowlist: [],
   blocklist: [],
@@ -89,12 +92,25 @@ function migrateToV4(config: UserSettingsStorageVersion3): UserSettingsStorageVe
  * @param config - Version 4 user settings
  * @returns Version 5 user settings with site filtering fields
  */
-function migrateToV5(config: UserSettingsStorageVersion4): UserSettings {
+function migrateToV5(config: UserSettingsStorageVersion4): UserSettingsStorageVersion5 {
   return {
     ...config,
     allowlist: [],
     blocklist: [],
     defaultAllowMode: true,
+  }
+}
+
+/**
+ * Migrates user settings from version 5 to version 6.
+ * Adds optional custom highlight color for replaced names.
+ * @param config - Version 5 user settings
+ * @returns Version 6 user settings with customHighlightColor field
+ */
+function migrateToV6(config: UserSettingsStorageVersion5): UserSettings {
+  return {
+    ...config,
+    customHighlightColor: defaultSettings.customHighlightColor,
   }
 }
 
@@ -106,6 +122,7 @@ export const localConfigItem = storage.defineItem<UserSettings | null>('local:na
     3: migrateToV3,
     4: migrateToV4,
     5: migrateToV5,
+    6: migrateToV6,
   },
 })
 
@@ -116,6 +133,7 @@ export const syncConfigItem = storage.defineItem<UserSettings | null>('sync:name
     3: migrateToV3,
     4: migrateToV4,
     5: migrateToV5,
+    6: migrateToV6,
   },
 })
 

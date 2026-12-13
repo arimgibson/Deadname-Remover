@@ -24,6 +24,7 @@ const baseConfigWithoutDefaultAllow: Omit<UserSettings, 'defaultAllowMode'> = {
   highlightReplacedNames: false,
   syncSettingsAcrossDevices: false,
   theme: 'trans',
+  customHighlightColor: null,
   toggleKeybinding: null,
   allowlist: [],
   blocklist: [],

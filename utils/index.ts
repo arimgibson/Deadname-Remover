@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
 import type { Difference } from 'microdiff'
-import { type Names, UserSettings } from './types'
+import { type Names, UserSettings, type CustomHighlightColor } from './types'
 import { getConfig, setConfig } from '@/services/configService'
 
 export async function debugLog(message: string, ...data: unknown[]) {
@@ -170,4 +170,23 @@ export async function registerKeyboardShortcut({
   document.addEventListener('keydown', listener, true)
 
   return listener
+}
+
+export function getReplacedNameHighlightStyle({
+  theme,
+  highlight,
+  customHighlightColor,
+}: {
+  theme: UserSettings['theme']
+  highlight: boolean
+  customHighlightColor: CustomHighlightColor | null
+}): { background: string, color: string } {
+  if (!highlight) {
+    return { background: 'none', color: 'inherit' }
+  }
+
+  return {
+    background: customHighlightColor?.background ?? highlightBackgroundByTheme[theme],
+    color: customHighlightColor?.text ?? defaultHighlightTextColor,
+  }
 }

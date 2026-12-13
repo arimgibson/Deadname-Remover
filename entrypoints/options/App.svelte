@@ -25,10 +25,15 @@
     formatKeyboardShortcut,
     debugLog,
     errorLog,
+    getReplacedNameHighlightStyle,
   } from '@/utils'
   import type { UserSettings } from '@/utils/types'
   import { themes } from '@/utils/types'
-  import { generalSettingKeys, siteFilteringSettingKeys } from '@/utils/constants'
+  import {
+    generalSettingKeys,
+    siteFilteringSettingKeys,
+    defaultCustomHighlightColor,
+  } from '@/utils/constants'
   import toast, { Toaster } from 'svelte-french-toast'
   import 'text-security/text-security-disc.css'
   import diff from 'microdiff'
@@ -82,6 +87,12 @@
   let showFaqTooltip = $state(false)
 
   let captureShortcut = $state(false)
+
+  const highlightPreviewStyle = $derived(getReplacedNameHighlightStyle({
+    theme: settings.theme,
+    highlight: settings.highlightReplacedNames,
+    customHighlightColor: settings.customHighlightColor,
+  }))
 
   // svelte-ignore non_reactive_update
   let allowlistTagInput: TagInput
@@ -271,6 +282,10 @@
           aria-labelledby="general-settings-heading"
         >
           {#each regularSettings as setting (setting.value)}
+            <!-- Divider above the highlight/theme settings -->
+            {#if setting.value === 'highlightReplacedNames'}
+              <hr class="border-gray-200" />
+            {/if}
             <div>
               <label
                 for={setting.value}
@@ -349,9 +364,79 @@
               </div>
             </div>
             <p class="text-sm text-gray-500 mt-2">
-              Changes the color of the highlight on replaced names.
+              Changes the color of the highlight on replaced names and extension icon.
             </p>
           </div>
+
+          <div>
+            <fieldset class="border-0 p-0 m-0 min-w-0">
+              <div class="flex justify-between items-center h-8">
+                <legend class="float-left w-auto p-0 text-gray-700 text-base"
+                  >Custom Highlight Color</legend
+                >
+                {#if settings.customHighlightColor}
+                  <div class="flex items-center gap-2">
+                    <label for="custom-highlight-background" class="text-sm text-gray-500">Background</label>
+                    <input
+                      type="color"
+                      id="custom-highlight-background"
+                      class="input input-sm h-8 w-12 cursor-pointer p-0.5"
+                      bind:value={settings.customHighlightColor.background}
+                      aria-describedby="custom-highlight-color-description"
+                    />
+                    <label for="custom-highlight-text" class="text-sm text-gray-500">Text</label>
+                    <input
+                      type="color"
+                      id="custom-highlight-text"
+                      class="input input-sm h-8 w-12 cursor-pointer p-0.5"
+                      bind:value={settings.customHighlightColor.text}
+                      aria-describedby="custom-highlight-color-description"
+                    />
+                    <button
+                      type="button"
+                      class="text-gray-500 hover:text-gray-700"
+                      onclick={() => {
+                        settings.customHighlightColor = null
+                      }}
+                      aria-label="Clear custom highlight color"
+                    >
+                      <i class="i-material-symbols:refresh text-lg" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                {:else}
+                  <button
+                    type="button"
+                    class="text-gray-500 hover:text-gray-700 text-sm"
+                    onclick={() => {
+                      settings.customHighlightColor = { ...defaultCustomHighlightColor }
+                    }}
+                    aria-describedby="custom-highlight-color-description"
+                  >
+                    Using theme - Click to change
+                  </button>
+                {/if}
+              </div>
+            </fieldset>
+            <p
+              id="custom-highlight-color-description"
+              class="text-sm text-gray-500 mt-2"
+            >
+              Replaces the theme's highlight background and text colors.
+            </p>
+            <figure class="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+              <figcaption class="text-xs text-gray-500 mb-1">Preview</figcaption>
+              <p class="text-base text-gray-700">
+                Replaced names look like
+                <span
+                  style:background={highlightPreviewStyle.background}
+                  style:color={highlightPreviewStyle.color}
+                >this</span>.
+              </p>
+            </figure>
+          </div>
+
+          <!-- Divider to mark end of theme/highlight settings -->
+          <hr class="border-gray-200" />
 
           <div>
             <label for="keyboard-shortcut" class="text-gray-700 text-base">Enable/Disable Extension Keyboard Shortcut</label>
@@ -388,7 +473,7 @@
                     ? 'Press keys...'
                     : settings.toggleKeybinding
                       ? formatKeyboardShortcut(settings.toggleKeybinding)
-                      : 'Disabled -- Click Here to Set'}
+                      : 'Disabled - Click Here to Set'}
                 </span>
                 <button
                   type="button"

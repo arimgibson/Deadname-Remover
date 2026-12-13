@@ -1,6 +1,6 @@
 import { createReplacementPattern } from '@/services/textProcessor'
-import { debugLog, kebabToCamel } from '@/utils'
-import type { Names, ReplacementsMap, NameEntry, UserSettings } from '@/utils/types'
+import { debugLog, kebabToCamel, getReplacedNameHighlightStyle } from '@/utils'
+import type { Names, ReplacementsMap, NameEntry, UserSettings, CustomHighlightColor } from '@/utils/types'
 
 export async function waitUntilDOMReady() {
   if (document.readyState !== 'complete' && document.readyState !== 'interactive') {
@@ -52,22 +52,24 @@ export function setStyle({
   document,
   theme,
   highlight,
+  customHighlightColor,
 }: {
   document: Document
   theme: UserSettings['theme']
   highlight: boolean
+  customHighlightColor: CustomHighlightColor | null
 }): void {
   document.querySelector('style[deadname]')?.remove()
-
-  const backgroundStyling = {
-    'non-binary': 'linear-gradient(90deg, rgb(255, 244, 48) 0%, white 25%, rgb(156, 89, 209) 50%, white 75%, rgb(255, 244, 48) 100%)',
-    'trans': 'linear-gradient(90deg, rgba(85,205,252) 0%, rgb(247,168,184) 25%, white 50%, rgb(247,168,184) 75%, rgb(85,205,252) 100%)',
-    'high-contrast': 'yellow',
-  } as const
 
   const style: Element = document.createElement('style')
   style.setAttribute('deadname', '')
   document.head.appendChild(style)
+
+  const { background, color } = getReplacedNameHighlightStyle({
+    theme,
+    highlight,
+    customHighlightColor,
+  })
 
   // Add CSS rules directly to the style element
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -76,8 +78,8 @@ export function setStyle({
     /* Styling for the Deadname Remover extension. Selection based on attribute to avoid styling conflicts based on class. */
     span[deadname] {
       all: unset !important;
-      background: ${highlight ? backgroundStyling[theme] : 'none'} !important;
-      color: ${highlight ? 'black' : 'inherit'} !important;
+      background: ${background} !important;
+      color: ${color} !important;
     }
   `)
 }

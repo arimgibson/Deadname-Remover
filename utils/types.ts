@@ -44,6 +44,13 @@ export const themes = [{
   value: 'high-contrast',
 }] as const
 
+const hexColor = v.pipe(v.string(), v.hexColor('Invalid hex color'))
+export const CustomHighlightColorSchema = v.object({
+  background: hexColor,
+  text: hexColor,
+})
+export type CustomHighlightColor = v.InferOutput<typeof CustomHighlightColorSchema>
+
 export interface SettingsKey {
   label: string
   value: string
@@ -78,6 +85,7 @@ export const UserSettings = v.object({
   highlightReplacedNames: v.boolean(),
   syncSettingsAcrossDevices: v.boolean(),
   theme: v.union(themes.map(x => v.literal(x.value))),
+  customHighlightColor: v.union([v.null(), CustomHighlightColorSchema]),
   toggleKeybinding: v.union([v.null(), ToggleKeybinding]),
   defaultAllowMode: v.boolean(),
   allowlist: v.array(validAllowBlockListUrl),
@@ -120,6 +128,11 @@ export interface UserSettingsStorageVersion4 extends UserSettingsStorageVersion3
     shift: boolean
     meta: boolean
   } | null
+}
+export interface UserSettingsStorageVersion5 extends UserSettingsStorageVersion4 {
+  defaultAllowMode: boolean
+  allowlist: string[]
+  blocklist: string[]
 }
 
 export type ReplacementsMap = Map<RegExp, string>
