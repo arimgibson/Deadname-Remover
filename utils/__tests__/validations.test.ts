@@ -214,6 +214,8 @@ describe('getHighlightCssError', () => {
     'linear-gradient(90deg, rgb(255, 0, 0) 0%, hsl(200 50% 50%) calc(50% + 10px), blue 100%)',
     'repeating-radial-gradient(circle, red, yellow 10%)',
     'linear-gradient(\n  90deg,\n  red,\n  blue\n)',
+    'linear-gradient(90deg, red calc((100% - 20px) / 2), blue)',
+    'linear-gradient(90deg, red calc(calc(100% - 20px) / 2), blue)',
   ])('should accept %s', (value) => {
     expect(getHighlightCssError('background', value)).toBeNull()
   })
@@ -228,6 +230,7 @@ describe('getHighlightCssError', () => {
     'linear-gradient(red, blue), url(x)',
     'image-set("a.png" 1x)',
     'var(--x)',
+    'calc((var(--x)))',
     'attr(data-x)',
     'env(safe-area-inset-top)',
     '-webkit-gradient(linear, left top, right top, from(red), to(blue))',

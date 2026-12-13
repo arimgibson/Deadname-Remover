@@ -104,8 +104,8 @@ export function getHighlightCssSafetyError(value: string): string | null {
     return `Must be ${String(maxHighlightCssValueLength)} characters or fewer`
   }
 
-  // Anything that looks like a function call has to be on the allowed list
-  const hasDisallowedFunction = [...trimmed.matchAll(/([\w-]*)\s*\(/g)]
+  // Anything that looks like a function call has to be on the allowed list. A bare `(` is just grouping, like in calc()
+  const hasDisallowedFunction = [...trimmed.matchAll(/([\w-]+)\s*\(/g)]
     .some(match => !allowedHighlightCssFunctions.has((match[1] ?? '').toLowerCase()))
   if (forbiddenHighlightCssCharacters.test(trimmed) || trimmed.includes('/*') || hasDisallowedFunction) {
     return 'Only colors and gradients are allowed (no url(), var(), semicolons, quotes, or comments)'
