@@ -27,7 +27,7 @@
     errorLog,
     getReplacedNameHighlightStyle,
   } from '@/utils'
-  import { getHighlightCssError } from '@/utils/validations'
+  import { getHighlightCssError, getHighlightCssSafetyError } from '@/utils/validations'
   import type { UserSettings, CustomHighlightColor } from '@/utils/types'
   import { themes } from '@/utils/types'
   import {
@@ -95,7 +95,16 @@
     background: settings.customHighlightColor && getHighlightCssError('background', settings.customHighlightColor.background),
     color: settings.customHighlightColor && getHighlightCssError('color', settings.customHighlightColor.color),
   })
-  const customHighlightInvalid = $derived(Boolean(customHighlightErrors.background ?? customHighlightErrors.color))
+  // Unsafe values always block saving. Unsupported ones only do if they were edited, so a value synced from a
+  // newer browser doesn't block saving other settings
+  const customHighlightInvalid = $derived.by(() => {
+    const custom = settings.customHighlightColor
+    if (!custom) return false
+    const saved = initialSettings?.customHighlightColor
+    return (['background', 'color'] as const).some(property =>
+      customHighlightErrors[property] !== null
+      && (custom[property] !== saved?.[property] || getHighlightCssSafetyError(custom[property]) !== null))
+  })
 
   // Keep the preview on the last valid custom value while mid-edit (e.g. an unclosed gradient) instead of
   // flashing back to the theme. A plain (non-reactive) variable is intentional: it only remembers the prior result.
