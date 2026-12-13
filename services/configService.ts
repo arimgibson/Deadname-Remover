@@ -10,7 +10,7 @@ import {
 import { storage } from '#imports'
 import { browser } from 'wxt/browser'
 import * as v from 'valibot'
-import { filterEmptyNamePairs } from '@/utils'
+import { filterEmptyNamePairs, mergeDefaults } from '@/utils'
 import { removeSelfMappings, removeRecursiveMappings } from '@/utils/migrations'
 
 // Version history:
@@ -137,6 +137,15 @@ export const syncConfigItem = storage.defineItem<UserSettings | null>('sync:name
   },
 })
 
+/**
+ * Fills in any fields missing from a stored config with their defaults, including nested ones.
+ * Older extension versions drop fields they don't know about when saving synced settings,
+ * and the storage version stays the same, so migrations won't add those fields back.
+ */
+function withDefaults(config: UserSettings): UserSettings {
+  return mergeDefaults(defaultSettings, config)
+}
+
 export async function getConfig(): Promise<UserSettings> {
   const localConfig = await localConfigItem.getValue()
 
@@ -145,16 +154,16 @@ export async function getConfig(): Promise<UserSettings> {
     if (localConfig.syncSettingsAcrossDevices) {
       const syncConfig = await syncConfigItem.getValue()
       if (syncConfig) {
-        return syncConfig
+        return withDefaults(syncConfig)
       }
     }
-    return localConfig
+    return withDefaults(localConfig)
   }
 
   // If no local config found, fetch from sync storage
   const syncConfig = await syncConfigItem.getValue()
   if (syncConfig) {
-    return syncConfig
+    return withDefaults(syncConfig)
   }
 
   // Return default settings if no stored config is found
@@ -224,14 +233,14 @@ export function setupConfigListener(callback: (config: UserSettings) => void) {
   // Watch sync storage
   syncConfigItem.watch((config) => {
     if (config?.syncSettingsAcrossDevices) {
-      callback(config)
+      callback(withDefaults(config))
     }
   })
 
   // Watch local storage
   localConfigItem.watch((config) => {
     if (config && !config.syncSettingsAcrossDevices) {
-      callback(config)
+      callback(withDefaults(config))
     }
   })
 }

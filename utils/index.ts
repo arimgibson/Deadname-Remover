@@ -190,3 +190,22 @@ export function getReplacedNameHighlightStyle({
     color: customHighlightColor?.text ?? defaultHighlightTextColor,
   }
 }
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Recursively fills keys missing from `value` with those from `defaults`.
+ * Only plain objects are merged; arrays, null, and other values in `value` are kept as-is.
+ */
+export function mergeDefaults<T>(defaults: T, value: T): T {
+  if (value === undefined) return defaults
+  if (!isPlainObject(defaults) || !isPlainObject(value)) return value
+
+  const merged: Record<string, unknown> = { ...value }
+  for (const key of Object.keys(defaults)) {
+    merged[key] = mergeDefaults(defaults[key], value[key])
+  }
+  return merged as T
+}
