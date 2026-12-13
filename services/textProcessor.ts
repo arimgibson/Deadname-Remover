@@ -1,4 +1,5 @@
 import { getDataKey } from '@/entrypoints/content/utils'
+import { isInSubtitleContainer, isSubtitleElement } from './subtitleDetection'
 import { debugLog } from '@/utils'
 import type { ReplacementsMap } from '@/utils/types'
 
@@ -118,8 +119,12 @@ export class TextProcessor {
     replacements: ReplacementsMap,
     asyncProcessing = true,
   ): Promise<void> | void {
-    // TreeWalker.nextNode() doesn't yield the root — handle it explicitly
-    if (!this.shouldProcessElement(root)) return asyncProcessing ? Promise.resolve() : undefined
+    // TreeWalker.nextNode() doesn't yield the root — handle it explicitly.
+    // The subtitle check walks ancestors here because mutation roots are often
+    // already inside a caption container (see subtitleDetection.ts).
+    if (!this.shouldProcessElement(root) || isInSubtitleContainer(root)) {
+      return asyncProcessing ? Promise.resolve() : undefined
+    }
     this.processElementNode(root, replacements)
     const skipTextUntil: { current: HTMLElement | null } = {
       current: this.isFormOrEditable(root) ? root : null,
@@ -361,6 +366,9 @@ export class TextProcessor {
       || element.tagName.toLowerCase() === 'noscript'
       || element.tagName.toLowerCase() === 'template'
       || element.tagName.toLowerCase() === 'svg'
+      // Rejecting here skips the whole subtitle subtree, so only the container
+      // itself needs to match
+      || isSubtitleElement(element)
     )
   }
 
