@@ -423,6 +423,12 @@
             >
               Replaces the theme's highlight background and text colors.
             </p>
+            {#if !settings.highlightReplacedNames}
+              <p class="text-sm text-amber-700 mt-1 flex items-center gap-2">
+                <WarningIcon class="shrink-0" />
+                Highlight Replaced Names is off, so these colors won't show on pages.
+              </p>
+            {/if}
             <figure class="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
               <figcaption class="text-xs text-gray-500 mb-1">Preview</figcaption>
               <p class="text-base text-gray-700">
