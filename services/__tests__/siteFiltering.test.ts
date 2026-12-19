@@ -1,11 +1,15 @@
 import { describe, expect, it, beforeEach } from 'vitest'
-import { normalizeSiteHostname, SiteFiltering } from '../siteFiltering'
+import { normalizeSiteHost, SiteFiltering, updateSiteLists } from '../siteFiltering'
 import type { UserSettings } from '@/utils/types'
 
 // Mock window.location
 const mockLocation = {
   hostname: '',
+  port: '',
   pathname: '',
+  get host() {
+    return this.port ? `${this.hostname}:${this.port}` : this.hostname
+  },
 }
 
 Object.defineProperty(globalThis, 'window', {
@@ -30,13 +34,68 @@ const baseConfigWithoutDefaultAllow: Omit<UserSettings, 'defaultAllowMode'> = {
   blocklist: [],
 } as const
 
-describe('normalizeSiteHostname', () => {
+describe('normalizeSiteHost', () => {
   it('should strip www prefix', () => {
-    expect(normalizeSiteHostname('www.example.com')).toBe('example.com')
+    expect(normalizeSiteHost('www.example.com')).toBe('example.com')
   })
 
   it('should leave hostname unchanged when there is no www prefix', () => {
-    expect(normalizeSiteHostname('example.com')).toBe('example.com')
+    expect(normalizeSiteHost('example.com')).toBe('example.com')
+  })
+
+  it('should keep the port', () => {
+    expect(normalizeSiteHost('www.example.com:8080')).toBe('example.com:8080')
+  })
+})
+
+describe('updateSiteLists', () => {
+  it.each([
+    { match: 'localhost', site: 'localhost:3000' },
+    { match: 'localhost:3000', site: 'localhost:3000' },
+    { match: 'localhost:3000/admin', site: 'localhost:3000' },
+    { match: '*.example.com', site: 'mail.example.com' },
+    { match: 'Example.com', site: 'example.com' },
+  ])('should remove the matched entry $match while on $site', ({ match, site }) => {
+    const entries = ['other.com', match]
+
+    expect(updateSiteLists({
+      allowlist: entries,
+      blocklist: [],
+      parsingStatus: { site, allowMatch: match, blockMatch: null },
+      action: 'remove',
+      list: 'allowlist',
+    })).toEqual({ allowlist: ['other.com'], blocklist: [] })
+
+    expect(updateSiteLists({
+      allowlist: [],
+      blocklist: entries,
+      parsingStatus: { site, allowMatch: null, blockMatch: match },
+      action: 'remove',
+      list: 'blocklist',
+    })).toEqual({ allowlist: [], blocklist: ['other.com'] })
+  })
+
+  it('should leave the other list and less specific entries alone when removing', () => {
+    expect(updateSiteLists({
+      allowlist: ['localhost', 'localhost:3000/admin'],
+      blocklist: ['localhost:3000'],
+      parsingStatus: { site: 'localhost:3000', allowMatch: 'localhost:3000/admin', blockMatch: 'localhost:3000' },
+      action: 'remove',
+      list: 'allowlist',
+    })).toEqual({ allowlist: ['localhost'], blocklist: ['localhost:3000'] })
+  })
+
+  it.each(['allowlist', 'blocklist'] as const)('should add the site with its port to the %s and drop it from the other list', (list) => {
+    const otherList = list === 'allowlist' ? 'blocklist' : 'allowlist'
+
+    expect(updateSiteLists({
+      allowlist: [],
+      blocklist: [],
+      [otherList]: ['localhost', 'localhost:3000'],
+      parsingStatus: { site: 'localhost:3000', allowMatch: null, blockMatch: null },
+      action: 'add',
+      list,
+    })).toEqual({ [list]: ['localhost:3000'], [otherList]: ['localhost'] })
   })
 })
 
@@ -207,6 +266,7 @@ describe('SiteFiltering', () => {
     beforeEach(() => {
       // Reset window.location mock
       mockLocation.hostname = 'example.com'
+      mockLocation.port = ''
       mockLocation.pathname = '/page'
     })
 
@@ -477,6 +537,62 @@ describe('SiteFiltering', () => {
           blockMatch: null,
           reason: 'allowed_by_allowlist',
         })
+      })
+    })
+
+    describe('ports', () => {
+      it.each([
+        // Entries without a port match every port
+        { pattern: 'localhost', url: 'localhost', matches: true },
+        { pattern: 'localhost', url: 'localhost:3000', matches: true },
+        { pattern: 'localhost/admin', url: 'localhost:3000/admin', matches: true },
+        { pattern: 'example.com', url: 'www.example.com:8080', matches: true },
+        { pattern: '*.example.com', url: 'mail.example.com:8080', matches: true },
+        // Entries with a port only match that port
+        { pattern: 'localhost:3000', url: 'localhost:3000', matches: true },
+        { pattern: 'localhost:3000', url: 'localhost:3000/admin', matches: true },
+        { pattern: 'LOCALHOST:3000', url: 'localhost:3000', matches: true },
+        { pattern: 'localhost:3000', url: 'localhost:4000', matches: false },
+        { pattern: 'localhost:3000', url: 'localhost:30001', matches: false },
+        { pattern: 'localhost:3000', url: 'localhost', matches: false },
+        { pattern: 'example.com:8080', url: 'example.com:8080', matches: true },
+        { pattern: 'example.com:8080', url: 'www.example.com:8080/page', matches: true },
+        { pattern: 'example.com:8080', url: 'example.com:9090', matches: false },
+        { pattern: '*.example.com:8080', url: 'mail.example.com:8080', matches: true },
+        { pattern: '*.example.com:8080', url: 'mail.example.com:9090', matches: false },
+        // Entries with a port and path only match that path on that port
+        { pattern: 'localhost:3000/admin', url: 'localhost:3000/admin/users', matches: true },
+        { pattern: 'localhost:3000/admin', url: 'localhost:3000/other', matches: false },
+        { pattern: 'localhost:3000/admin', url: 'localhost:4000/admin', matches: false },
+        { pattern: 'localhost:3000/ad*', url: 'localhost:3000/admin', matches: true },
+      ])('should return matches=$matches for $pattern on $url', ({ pattern, url, matches }) => {
+        const { hostname, port, pathname } = new URL(`http://${url}`)
+        Object.assign(mockLocation, { hostname, port, pathname })
+
+        const allowResult = siteFiltering.shouldParseSite({
+          config: { ...baseConfigWithoutDefaultAllow, defaultAllowMode: false, allowlist: [pattern] },
+        })
+        const blockResult = siteFiltering.shouldParseSite({
+          config: { ...baseConfigWithoutDefaultAllow, defaultAllowMode: true, blocklist: [pattern] },
+        })
+
+        expect(allowResult).toMatchObject({ shouldParse: matches, allowMatch: matches ? pattern : null })
+        expect(blockResult).toMatchObject({ shouldParse: !matches, blockMatch: matches ? pattern : null })
+      })
+
+      it.each([
+        { allow: 'localhost:3000', block: 'localhost', port: '3000', shouldParse: true },
+        { allow: 'localhost:3000', block: 'localhost', port: '4000', shouldParse: false },
+        { allow: 'localhost', block: 'localhost:3000', port: '3000', shouldParse: false },
+        { allow: 'localhost', block: 'localhost:3000', port: '4000', shouldParse: true },
+      ])('should return shouldParse=$shouldParse on port $port when allowing $allow and blocking $block', ({ allow, block, port, shouldParse }) => {
+        Object.assign(mockLocation, { hostname: 'localhost', port, pathname: '/' })
+
+        const result = siteFiltering.shouldParseSite({
+          config: { ...baseConfigWithoutDefaultAllow, defaultAllowMode: true, allowlist: [allow], blocklist: [block] },
+        })
+
+        expect(result.shouldParse).toBe(shouldParse)
       })
     })
   })

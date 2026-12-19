@@ -76,7 +76,7 @@ async function configureAndRunProcessor({
         allowMatch: null,
         blockMatch: null,
       },
-      hostname: window.location.hostname,
+      host: window.location.host,
       theme: config.theme,
     }, statusMode)
     if (wasEnabledBeforeCleanup) {
@@ -97,7 +97,7 @@ async function configureAndRunProcessor({
         allowMatch: siteFilterResult.allowMatch,
         blockMatch: siteFilterResult.blockMatch,
       },
-      hostname: window.location.hostname,
+      host: window.location.host,
       theme: config.theme,
     }, statusMode)
     await debugLog(`not parsing site, reason: ${siteFilterResult.reason}, allowMatch: ${siteFilterResult.allowMatch ?? 'none'}, blockMatch: ${siteFilterResult.blockMatch ?? 'none'}`)
@@ -112,7 +112,7 @@ async function configureAndRunProcessor({
       allowMatch: siteFilterResult.allowMatch,
       blockMatch: siteFilterResult.blockMatch,
     },
-    hostname: window.location.hostname,
+    host: window.location.host,
     theme: config.theme,
   }, statusMode)
 
