@@ -431,6 +431,22 @@ describe('SiteFiltering', () => {
         })
       })
 
+      it.each([
+        { pattern: 'LOCALHOST', hostname: 'localhost', matches: true },
+        { pattern: 'Example.com/admin', hostname: 'example.com', matches: true },
+        { pattern: '*.Example.com', hostname: 'mail.example.com', matches: true },
+        { pattern: 'example.com/Admin', hostname: 'example.com', matches: false },
+      ])('should ignore case in the hostname but not the path for $pattern', ({ pattern, hostname, matches }) => {
+        mockLocation.hostname = hostname
+        mockLocation.pathname = '/admin'
+
+        const result = siteFiltering.shouldParseSite({
+          config: { ...baseConfigWithoutDefaultAllow, defaultAllowMode: false, allowlist: [pattern] },
+        })
+
+        expect(result.allowMatch).toBe(matches ? pattern : null)
+      })
+
       it('should strip www prefix from hostname', () => {
         mockLocation.hostname = 'www.example.com'
         mockLocation.pathname = '/page'

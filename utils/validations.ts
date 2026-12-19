@@ -55,7 +55,7 @@ export const validURLMatcher = {
     // Allow wildcard patterns and flexible domain/path matching for site filtering
     // Supports: domain.com, *.domain.com, domain.com/path*, https://domain.com, localhost, etc.
     // Require a boundary after localhost so unrelated single-label hosts remain invalid.
-    return /^(https?:\/\/)?(?:localhost(?=[:/?#]|$)|[\w*.-]+\.[\w*.-]+)([/\w*._~:/?#[\]@!$&'()+,;=%-]*)?$/.test(url)
+    return /^(https?:\/\/)?(?:localhost(?=[:/?#]|$)|[\w*.-]+\.[\w*.-]+)([/\w*._~:/?#[\]@!$&'()+,;=%-]*)?$/i.test(url)
   },
 }
 
