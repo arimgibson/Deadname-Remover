@@ -3,13 +3,49 @@ import { storage } from '#imports'
 
 export const parsingStatusItem = storage.defineItem<ParsingStatus | null>('local:parsingStatus')
 
-export function normalizeSiteHostname(hostname: string): string {
-  return hostname.replace(/^www\./, '')
+/**
+ * Strips the www prefix from a hostname or host (hostname with port)
+ */
+export function normalizeSiteHost(host: string): string {
+  return host.replace(/^www\./, '')
+}
+
+/**
+ * Adds the current site to a list, or removes the entry that matched it.
+ *
+ * Adding also drops the site from the other list. Removing only deletes the matched entry, which can be
+ * broader or narrower than the site itself (e.g. `localhost` or `localhost:3000/admin` on `localhost:3000`).
+ *
+ * @returns The updated allowlist and blocklist
+ */
+export function updateSiteLists({ allowlist, blocklist, parsingStatus, action, list }: {
+  allowlist: string[]
+  blocklist: string[]
+  parsingStatus: Pick<ParsingStatus, 'site' | 'allowMatch' | 'blockMatch'>
+  action: 'add' | 'remove'
+  list: 'allowlist' | 'blocklist'
+}): Pick<UserSettings, 'allowlist' | 'blocklist'> {
+  const { site, allowMatch, blockMatch } = parsingStatus
+  const lists = { allowlist, blocklist }
+
+  if (action === 'remove') {
+    const match = list === 'allowlist' ? allowMatch : blockMatch
+    return { ...lists, [list]: lists[list].filter(entry => entry !== match) }
+  }
+
+  if (!site) return lists
+
+  const otherList = list === 'allowlist' ? 'blocklist' : 'allowlist'
+  return {
+    ...lists,
+    [list]: [...lists[list], site],
+    [otherList]: lists[otherList].filter(entry => entry !== site),
+  }
 }
 
 export interface ParsingStatusInput {
   status: Omit<ParsingStatus, 'site' | 'timestamp'>
-  hostname: string
+  host: string
   theme: UserSettings['theme']
 }
 
@@ -27,7 +63,7 @@ export class SiteFiltering {
    */
   async updateParsingStatus({
     status,
-    hostname,
+    host,
     theme,
     emitParsingStatusChangeMessage = true,
   }: ParsingStatusInput & {
@@ -35,7 +71,7 @@ export class SiteFiltering {
   }): Promise<ParsingStatus> {
     const newStatus: ParsingStatus = {
       ...status,
-      site: normalizeSiteHostname(hostname),
+      site: normalizeSiteHost(host),
       timestamp: Date.now(),
     }
     await parsingStatusItem.setValue(newStatus)
@@ -68,7 +104,7 @@ export class SiteFiltering {
   * and supports wildcard patterns with *.
   *
   * @param list - Array of string patterns to match against (e.g., allowlist/blocklist entries)
-  * @param site - The target site string to match (typically a URL or path)
+  * @param sites - The forms of the target site to match; an entry counts if it matches any of them
   * @returns The longest matching prefix from the list, or null if no matches are found
   *
   * @example
@@ -79,8 +115,8 @@ export class SiteFiltering {
   * // Returns: 'example.com/admin*' (longest matching prefix with wildcard support)
   * ```
   */
-  private getMostSpecificMatch(list: string[], site: string): string | null {
-    const matches = list.filter(entry => this.matchesPattern(entry, site))
+  private getMostSpecificMatch(list: string[], ...sites: string[]): string | null {
+    const matches = list.filter(entry => sites.some(site => this.matchesPattern(entry, site)))
 
     if (matches.length === 0) return null
 
@@ -142,7 +178,8 @@ export class SiteFiltering {
   *
   * This function evaluates the current URL against the user's allowlist and blocklist settings to decide
   * if the deadname remover should process the page. It uses a priority system where more specific matches
-  * (longer prefixes) take precedence over less specific ones.
+  * (longer prefixes) take precedence over less specific ones. Entries without a port match every port, while
+  * entries with a port only match that port.
   *
   * @param obj.config - Configuration object containing user settings, including allowlist, blocklist, and defaultAllowMode
   * @returns Object containing the decision and details about which items influenced it
@@ -164,12 +201,12 @@ export class SiteFiltering {
     blockMatch: string | null
     reason: 'extension_disabled' | 'blocked_by_blocklist' | 'allowed_by_allowlist' | 'blocked_by_default' | 'enabled'
   } {
-    const { hostname, pathname } = window.location
-    const normalizedHostname = normalizeSiteHostname(hostname)
+    const { hostname, host, pathname } = window.location
     const normalizedPathname = pathname.replace(/\/+$/, '') || '/'
-    const fullUrl = `${normalizedHostname}${normalizedPathname}`
-    const allowMatch = this.getMostSpecificMatch(config.allowlist, fullUrl)
-    const blockMatch = this.getMostSpecificMatch(config.blocklist, fullUrl)
+    // host includes the port, hostname doesn't
+    const sites = [hostname, host].map(value => `${normalizeSiteHost(value)}${normalizedPathname}`)
+    const allowMatch = this.getMostSpecificMatch(config.allowlist, ...sites)
+    const blockMatch = this.getMostSpecificMatch(config.blocklist, ...sites)
 
     if (config.defaultAllowMode) {
       if (!blockMatch) {

@@ -16,7 +16,7 @@
   import WarningIcon from '@/components/WarningIcon.svelte'
   import InfoIcon from '@/components/MediumInfoIcon.svelte'
   import type { ParsingStatus } from '@/utils/types'
-  import { siteFiltering } from '@/services/siteFiltering'
+  import { siteFiltering, updateSiteLists } from '@/services/siteFiltering'
 
   let settings: UserSettings = $state(defaultSettings)
 
@@ -241,16 +241,15 @@
       return
     }
 
-    const { site } = parsingStatus
-
-    if (list === 'allowlist') {
-      settings.allowlist = action === 'add' ? [...settings.allowlist, site] : settings.allowlist.filter(s => s !== site)
-      settings.blocklist = settings.blocklist.filter(s => s !== site)
-    }
-    else {
-      settings.blocklist = action === 'add' ? [...settings.blocklist, site] : settings.blocklist.filter(s => s !== site)
-      settings.allowlist = settings.allowlist.filter(s => s !== site)
-    }
+    const { allowlist, blocklist } = updateSiteLists({
+      allowlist: settings.allowlist,
+      blocklist: settings.blocklist,
+      parsingStatus,
+      action,
+      list,
+    })
+    settings.allowlist = allowlist
+    settings.blocklist = blocklist
 
     void handleSubmit(`Site ${action === 'add' ? 'added to' : 'removed from'} ${list}`)
   }

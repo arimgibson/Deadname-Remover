@@ -6,6 +6,8 @@
 - Fixed settings failing to save when synced from a device running an older version of the extension
 - Fixed replaced names causing odd spacing on some websites by using `<span>` instead of `<mark>` for replaced names
 - Fixed saving localhost to the allowlist or blocklist from the popup and options page
+- Fixed allowlist and blocklist entries with a port (e.g. `localhost:3000`) never matching; entries without a port still match every port
+- Fixed removing a site from the allowlist or blocklist in the popup doing nothing when the matching entry was a path, wildcard, or differently cased
 
 ## v2.3.1
 
