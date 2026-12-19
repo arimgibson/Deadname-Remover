@@ -10,6 +10,13 @@
   }
 
   let { settings, hideDeadnames, onToggleHideDeadnames }: Props = $props()
+
+  const properNamePlaceholders = {
+    first: 'Proper name',
+    middle: 'Proper name (optional)',
+    last: 'Proper name',
+    email: 'New email',
+  } as const satisfies Record<keyof Names, string>
 </script>
 
 <section class="mb-8" aria-labelledby="name-replacement-heading">
@@ -35,10 +42,16 @@
   </div>
   <div class="space-y-6">
     {#each nameKeys as name (name.value)}
-      <fieldset>
+      <fieldset aria-describedby={name.value === 'middle' ? 'middle-name-help' : undefined}>
         <legend class="text-lg font-medium text-gray-600 mb-2"
           >{name.label}</legend
         >
+        {#if name.value === 'middle'}
+          <p id="middle-name-help" class="text-sm text-gray-500 mb-2">
+            Leave the proper name blank to remove a middle name entirely. It will be removed
+            everywhere it appears, so be careful with names that are also common words.
+          </p>
+        {/if}
         <div class="relative">
           <div class="space-y-2">
             {#each settings.names[name.value] as nameEntry, index (name.value + '-' + String(index))}
@@ -84,8 +97,8 @@
                 <input
                   type="text"
                   class="input border rounded peer"
-                  placeholder={name.value === 'email' ? 'New email' : 'Proper name'}
-                  aria-required="true"
+                  placeholder={properNamePlaceholders[name.value]}
+                  aria-required={name.value !== 'middle'}
                   aria-label="Proper name"
                   bind:value={nameEntry.mappings[1]}
                   onkeydown={(e: KeyboardEvent) => {

@@ -37,7 +37,10 @@ export function validateNameField({
   index: number
   names: Names
 }) {
-  if (target.value.trim().length === 0) {
+  // A blank proper name is valid for middle names (removes the deadname). Keep going rather than
+  // returning so that the checks below can clear an error left over from the previous value.
+  const canBeBlank = type === 'properName' && nameCategory === 'middle'
+  if (target.value.trim().length === 0 && !canBeBlank) {
     setNameFieldError({
       target,
       type,

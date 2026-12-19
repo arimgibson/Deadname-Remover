@@ -195,6 +195,46 @@ describe('validateNoRecursiveMappings', () => {
     expect(result).toBe(true)
   })
 
+  it.each(['', '  '])('should not match a half-filled row to a removed name (%j)', (removed) => {
+    const nameMappings: Names = {
+      first: [{ mappings: ['', 'Jane'] }],
+      middle: [{ mappings: ['Marie', removed] }],
+      last: [],
+      email: [],
+    }
+    expect(validateNoRecursiveMappings(nameMappings)).toBe(true)
+  })
+
+  it('should return true for multiple removed names', () => {
+    const nameMappings: Names = {
+      first: [],
+      middle: [{ mappings: ['Marie', ''] }, { mappings: ['Rose', ''] }],
+      last: [],
+      email: [],
+    }
+    expect(validateNoRecursiveMappings(nameMappings)).toBe(true)
+    expect(validateNoSelfMappings(nameMappings)).toBe(true)
+    expect(validateNoDuplicateDeadnames(nameMappings)).toBe(true)
+  })
+
+  it('should still catch recursive and duplicate names alongside a removed name', () => {
+    const recursive: Names = {
+      first: [{ mappings: ['John', 'Marie'] }],
+      middle: [{ mappings: ['Marie', ''] }],
+      last: [],
+      email: [],
+    }
+    expect(validateNoRecursiveMappings(recursive)).toBe(false)
+
+    const duplicate: Names = {
+      first: [{ mappings: ['Marie', 'Jane'] }],
+      middle: [{ mappings: ['Marie', ''] }],
+      last: [],
+      email: [],
+    }
+    expect(validateNoDuplicateDeadnames(duplicate)).toBe(false)
+  })
+
   it('should return false for same-category recursive mappings', () => {
     const nameMappings: Names = {
       first: [{ mappings: ['John', 'Doe'] }, { mappings: ['Doe', 'Smith'] }],

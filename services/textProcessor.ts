@@ -36,6 +36,50 @@ function caseMatchReplacement(original: string, replacement: string): string {
   return replacement.charAt(0).toUpperCase() + replacement.slice(1)
 }
 
+/**
+ * Widens a removed name to include one neighboring space, so "Jane Marie Doe" becomes "Jane Doe"
+ * and not "Jane  Doe". Uses the space before the name, or the one after it if the name comes first.
+ */
+function includeNeighboringSpace(text: string, match: TextMatch, previousEnd: number): TextMatch {
+  const end = match.index + match.text.length
+  const textBefore = text.slice(previousEnd, match.index)
+
+  if (/\s$/.test(textBefore)) {
+    return { ...match, index: match.index - 1, text: text.slice(match.index - 1, end) }
+  }
+
+  // Comes first in the text, or first inside brackets or quotes, e.g. "(Marie Doe)"
+  const comesFirst = textBefore === '' || /[\p{Ps}\p{Pi}"']$/u.test(textBefore)
+  if (comesFirst && /\s/.test(text.charAt(end))) {
+    return { ...match, text: text.slice(match.index, end + 1) }
+  }
+
+  return match
+}
+
+/**
+ * Puts matches in order and drops overlapping ones. The earliest match wins, or the longest if they
+ * start at the same place (e.g. "Marie Claire" over "Marie").
+ */
+export function resolveMatches(text: string, matches: TextMatch[]): TextMatch[] {
+  const sorted = [...matches].sort((a, b) => a.index - b.index || b.text.length - a.text.length)
+  const resolved: TextMatch[] = []
+  let previousEnd = 0
+
+  for (const match of sorted) {
+    const overlapsPrevious = match.index < previousEnd
+    if (overlapsPrevious) continue
+
+    const isRemoval = match.replacement === ''
+    const result = isRemoval ? includeNeighboringSpace(text, match, previousEnd) : match
+
+    resolved.push(result)
+    previousEnd = result.index + result.text.length
+  }
+
+  return resolved
+}
+
 export class TextProcessor {
   private static originalTitle: string | null = null
 
@@ -180,13 +224,11 @@ export class TextProcessor {
     // Process document title synchronously.
     if (document.title) {
       TextProcessor.originalTitle = document.title
-      replacements.forEach((replacement, pattern) => {
-        if (pattern.test(document.title)) {
-          document.title = document.title.replace(pattern, match =>
-            caseMatchReplacement(match, replacement))
-          this.metrics.replacementsMade++
-        }
-      })
+      const matches = this.findMatches(document.title, replacements)
+      if (matches.length > 0) {
+        document.title = this.replaceInString(document.title, matches)
+        this.metrics.replacementsMade += matches.length
+      }
     }
 
     await this.processSubtree(root, replacements, asyncProcessing)
@@ -286,9 +328,18 @@ export class TextProcessor {
       }
     }
 
-    // Need to sort matches by index to ensure they are processed in order
-    // since we are looping through multiple replacement patterns
-    return matches.sort((a, b) => a.index - b.index)
+    return matches.length > 0 ? resolveMatches(text, matches) : matches
+  }
+
+  /** Applies matches from findMatches to a plain string, for places that can't hold elements (attributes, title) */
+  private replaceInString(text: string, matches: TextMatch[]): string {
+    let result = ''
+    let lastIndex = 0
+    for (const { text: matched, index, replacement } of matches) {
+      result += text.slice(lastIndex, index) + caseMatchReplacement(matched, replacement)
+      lastIndex = index + matched.length
+    }
+    return result + text.slice(lastIndex)
   }
 
   private processElementNode(node: Node, replacements: ReplacementsMap): void {
@@ -300,11 +351,7 @@ export class TextProcessor {
       if (element.hasAttribute(attr)) {
         const value = element.getAttribute(attr)
         if (value) {
-          let newValue = value
-          replacements.forEach((replacement, pattern) => {
-            newValue = newValue.replaceAll(pattern, match =>
-              caseMatchReplacement(match, replacement))
-          })
+          const newValue = this.replaceInString(value, this.findMatches(value, replacements))
 
           if (newValue !== value) {
             // Store original value before replacement (camelCase)
@@ -333,7 +380,8 @@ export class TextProcessor {
         )
       }
 
-      // Create span replacement (highlight determined by theme, set in style)
+      // Create span replacement (highlight determined by theme, set in style).
+      // Removed names still get an empty span, since it holds the original text for reverting.
       const spanElement = document.createElement('span')
       spanElement.setAttribute('deadname', '')
       spanElement.dataset.original = text

@@ -7,10 +7,11 @@ import {
   getHighlightCssSafetyError,
 } from './validations'
 
-const trimmedStringNonEmpty = v.pipe(v.string(), v.trim(), v.nonEmpty())
-const trimmedString = v.pipe(v.string(), v.trim())
+const trimmedString = v.pipe(v.string(), v.trim(), v.nonEmpty())
 export const trimmedEmail = v.pipe(trimmedString, v.email())
-const NameTuple = v.tuple([trimmedStringNonEmpty, trimmedString])
+const NameTuple = v.tuple([trimmedString, trimmedString])
+// Blank proper name is allowed for middle names, removes without replacing
+const MiddleNameTuple = v.tuple([trimmedString, v.pipe(v.string(), v.trim())])
 const EmailTuple = v.tuple([trimmedEmail, trimmedEmail])
 const validURL = v.pipe(trimmedString, v.check(url => validURLMatcher.match(url), 'Invalid URL'))
 const validAllowBlockListUrl = v.pipe(validURL, v.maxLength(253, 'Domain name is too long'))
@@ -20,11 +21,15 @@ const validAllowBlockListUrl = v.pipe(validURL, v.maxLength(253, 'Domain name is
  * Each tuple represents one mapping of a proper name to a deadname.
  * @example
  * ["jack", "jackie"]  // deadname, properName
+ * ["jack", ""]  // removes the deadname without replacing it (middle names only)
  */
 export type NameTuple = v.InferOutput<typeof NameTuple | typeof EmailTuple>
 
 const NameEntry = v.object({
   mappings: NameTuple,
+})
+const MiddleNameEntry = v.object({
+  mappings: MiddleNameTuple,
 })
 const EmailEntry = v.object({
   mappings: EmailTuple,
@@ -88,7 +93,7 @@ export const UserSettings = v.object({
   names: v.pipe(
     v.object({
       first: v.array(NameEntry),
-      middle: v.array(NameEntry),
+      middle: v.array(MiddleNameEntry),
       last: v.array(NameEntry),
       email: v.array(EmailEntry),
     }),
