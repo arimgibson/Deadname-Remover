@@ -51,6 +51,7 @@
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.15.0",
+    "happy-dom": "^21.0.4",
     "svelte": "^5.60.2",
     "svelte-check": "^4.8.0",
     "svelte-eslint-parser": "^1.13.0",
