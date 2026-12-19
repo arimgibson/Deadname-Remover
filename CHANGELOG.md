@@ -3,6 +3,8 @@
 ## v2.4.0
 
 - Added optional custom highlight CSS setting (supports gradients) that overrides the theme's highlight background and text color on replaced names
+- Added support for removing a middle name without replacing it, by leaving its proper name blank (thanks [@Conbyt3s](https://github.com/Conbyt3s)!)
+- Fixed part of a deadname being left on the page when one deadname is contained in another (e.g. "Marie" and "Marie Claire")
 - Fixed settings failing to save when synced from a device running an older version of the extension
 - Fixed replaced names causing odd spacing on some websites by using `<span>` instead of `<mark>` for replaced names
 - Fixed saving localhost to the allowlist or blocklist from the popup and options page

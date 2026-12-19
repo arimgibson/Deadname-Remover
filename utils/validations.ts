@@ -36,9 +36,11 @@ export function validateNoRecursiveMappings(nameMappings: Names) {
   const filteredNameMappings = filterEmptyNamePairs(nameMappings)
   const nameEntries = Object.values(filteredNameMappings).flat() as NameEntry[]
 
-  // Create a Map of lowercase live names to their indices
+  // Create a Map of lowercase live names to their indices. Blank live names (removals) are skipped
   const liveNameMap = new Map(
-    nameEntries.map((entry, index) => [entry.mappings[1].toLowerCase(), index]),
+    nameEntries
+      .map((entry, index) => [entry.mappings[1].toLowerCase(), index] as const)
+      .filter(([liveName]) => liveName.trim() !== ''),
   )
 
   // Check if any dead name exists as a live name (excluding self)
