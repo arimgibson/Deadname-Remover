@@ -43,7 +43,7 @@
   function addTag(tag: string): boolean {
     if (type === 'domain') {
       // remove http://, https://, www. and trailing slashes
-      tag = tag.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '')
+      tag = tag.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, '')
 
       if (tag.length > 253) {
         const toastMessage = `Domain name is too long. Please enter a shorter domain name.`

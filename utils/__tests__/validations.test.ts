@@ -1,9 +1,40 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as v from 'valibot'
-import { validateNoRecursiveMappings, validateNoDuplicateDeadnames, validateNoSelfMappings, getHighlightCssError } from '../validations'
+import { validateNoRecursiveMappings, validateNoDuplicateDeadnames, validateNoSelfMappings, validURLMatcher, getHighlightCssError } from '../validations'
 import { CustomHighlightColorSchema } from '../types'
 import { highlightBackgroundByTheme } from '../constants'
 import type { Names } from '../types'
+
+describe('validURLMatcher', () => {
+  it.each([
+    'localhost',
+    'localhost:3000',
+    'localhost/admin*',
+    'http://localhost',
+    'http://localhost:3000/admin',
+    'https://localhost:8080/',
+    'LOCALHOST',
+    'LOCALHOST:3000',
+    'http://LOCALHOST',
+    'example.com',
+    '*.example.com',
+    'example.com/path*',
+    'https://example.com:8080/path',
+  ])('should accept site pattern %s', (pattern) => {
+    expect(validURLMatcher.match(pattern)).toBe(true)
+  })
+
+  it.each([
+    '',
+    'localhos',
+    'localhostevil',
+    'http://localhostevil',
+    'ftp://localhost',
+    'localhost/a path',
+  ])('should reject invalid site pattern %s', (pattern) => {
+    expect(validURLMatcher.match(pattern)).toBe(false)
+  })
+})
 
 describe('validateNoDuplicateDeadnames', () => {
   it('should return true for no names provided', () => {
