@@ -1,26 +1,38 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest'
 import { isInSubtitleContainer, isSubtitleElement } from '../subtitleDetection'
-import { TextProcessor } from '../textProcessor'
+import { createReplacementPattern, TextProcessor } from '../textProcessor'
 
-// This project's test environment has no real DOM (see domObserver.test.ts and
-// siteFiltering.test.ts), so we stand in minimal fakes for the handful of
-// properties subtitleDetection.ts reads.
-function fakeElement({
-  tag = 'div',
-  attributes = {},
-  parent = null,
-}: {
-  tag?: string
-  attributes?: Record<string, string>
-  parent?: HTMLElement | null
-} = {}): HTMLElement {
-  return {
-    tagName: tag.toUpperCase(),
-    parentElement: parent,
-    getAttribute: (name: string) => attributes[name] ?? null,
-    hasAttribute: (name: string) => name in attributes,
-  } as unknown as HTMLElement
+function element(tag: string, attributes: Record<string, string> = {}): HTMLElement {
+  const el = document.createElement(tag)
+  for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value)
+  return el
 }
+
+/** Renders markup into the body and returns the element with the given id. */
+function render(html: string, id: string): HTMLElement {
+  document.body.innerHTML = html
+  const el = document.getElementById(id)
+  if (!el) throw new Error(`no element with id "${id}"`)
+  return el
+}
+
+/** Puts `el` in a player wrapper next to a `<video>`, returning `el`. */
+function inPlayer(el: HTMLElement): HTMLElement {
+  const player = element('div')
+  player.append(element('video'), el)
+  document.body.append(player)
+  return el
+}
+
+/** Wraps `inner` in `depth` unmarked divs. */
+function nest(inner: string, depth: number): string {
+  return '<div>'.repeat(depth) + inner + '</div>'.repeat(depth)
+}
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
 
 describe('isSubtitleElement', () => {
   it.each([
@@ -33,16 +45,41 @@ describe('isSubtitleElement', () => {
     ['Shaka Player', { class: 'shaka-text-container' }],
     ['libjass (Crunchyroll, Plex)', { class: 'libjass-subs' }],
     ['Twitch', { class: 'player-captions-container' }],
-    ['Hulu', { class: 'ClosedCaption' }],
     ['Bitmovin', { class: 'bmpui-ui-subtitle-overlay' }],
+    ['a marker in a later class token', { class: 'jw-reset jw-captions' }],
+  ])('detects the %s caption container anywhere', (_name, attributes) => {
+    expect(isSubtitleElement(element('div', attributes))).toBe(true)
+  })
+
+  const genericMarkers = [
+    ['Hulu', { class: 'ClosedCaption' }],
     ['a player exposing only a test hook', { 'data-testid': 'closed-caption-text' }],
     ['an id instead of a class', { id: 'caption-window-1' }],
-  ])('detects the %s caption container', (_name, attributes) => {
-    expect(isSubtitleElement(fakeElement({ attributes }))).toBe(true)
+    ['a subtitle container', { class: 'subtitle-container' }],
+  ] as const
+
+  it.each(genericMarkers)('detects a generic marker (%s) next to a <video>', (_name, attributes) => {
+    expect(isSubtitleElement(inPlayer(element('div', attributes)))).toBe(true)
+  })
+
+  it.each(genericMarkers)('ignores a generic marker (%s) with no <video> nearby', (_name, attributes) => {
+    const el = element('div', attributes)
+    document.body.append(el)
+
+    expect(isSubtitleElement(el)).toBe(false)
+  })
+
+  it('ignores a generic marker whose <video> is too far up to be its player', () => {
+    const el = render(
+      `<section><video></video>${nest('<div id="c" class="subtitle-container"></div>', 6)}</section>`,
+      'c',
+    )
+
+    expect(isSubtitleElement(el)).toBe(false)
   })
 
   it('detects <track>, whose label/srclang would otherwise be rewritten', () => {
-    expect(isSubtitleElement(fakeElement({ tag: 'track' }))).toBe(true)
+    expect(isSubtitleElement(element('track'))).toBe(true)
   })
 
   it.each([
@@ -54,43 +91,103 @@ describe('isSubtitleElement', () => {
     ['a class that merely contains a marker', { class: 'context-track' }],
     ['a plain element', {}],
   ])('does not treat %s as a subtitle', (_name, attributes) => {
-    expect(isSubtitleElement(fakeElement({ attributes }))).toBe(false)
+    expect(isSubtitleElement(element('div', attributes))).toBe(false)
   })
 })
 
 describe('isInSubtitleContainer', () => {
-  it('detects a cue nested inside a caption container', () => {
-    const container = fakeElement({ attributes: { class: 'player-timedtext' } })
-    const window = fakeElement({ parent: container })
-    const cue = fakeElement({ tag: 'span', parent: window })
+  it('detects a cue in the Netflix caption tree', () => {
+    const cue = render(
+      '<div class="player-timedtext"><div class="player-timedtext-text-container">'
+      + '<span><span id="cue">-Then you have to get skates.</span></span>'
+      + '</div></div>',
+      'cue',
+    )
 
     expect(isInSubtitleContainer(cue)).toBe(true)
   })
 
-  it('does not walk past unrelated ancestors', () => {
-    const body = fakeElement({ tag: 'body' })
-    const article = fakeElement({ attributes: { class: 'article-body' }, parent: body })
-    const paragraph = fakeElement({ tag: 'p', parent: article })
+  it('detects a cue nested arbitrarily deep inside a caption container', () => {
+    const cue = render(
+      `<div class="player-timedtext">${nest('<span id="cue">cue</span>', 30)}</div>`,
+      'cue',
+    )
+
+    expect(isInSubtitleContainer(cue)).toBe(true)
+  })
+
+  it('detects a cue inside a generic container next to a <video>', () => {
+    const cue = render(
+      '<div><video></video><div class="caption-window"><span id="cue">cue</span></div></div>',
+      'cue',
+    )
+
+    expect(isInSubtitleContainer(cue)).toBe(true)
+  })
+
+  it('checks outer generic containers when the nearest one has no <video> nearby', () => {
+    const cue = render(
+      '<div><video></video><div class="caption-window">'
+      + nest('<div class="caption-segment"><span id="cue">cue</span></div>', 6)
+      + '</div></div>',
+      'cue',
+    )
+
+    expect(isInSubtitleContainer(cue)).toBe(true)
+  })
+
+  it('ignores a generic container with no <video> nearby', () => {
+    const text = render('<h2 class="subtitle-container"><span id="t">text</span></h2>', 't')
+
+    expect(isInSubtitleContainer(text)).toBe(false)
+  })
+
+  it('does not match unrelated ancestors', () => {
+    const paragraph = render('<article class="article-body"><p id="p">text</p></article>', 'p')
 
     expect(isInSubtitleContainer(paragraph)).toBe(false)
   })
 })
 
 describe('TextProcessor subtitle handling', () => {
-  // Processing a root reaches document.createTreeWalker, which throws in this
-  // DOM-less environment — so "does not throw" is the signal that the subtitle
-  // early return fired, and the control case below proves the signal is real.
-  it('skips a subtree rooted inside a caption container', () => {
-    const container = fakeElement({ attributes: { class: 'ytp-caption-window-container' } })
-    const cue = fakeElement({ tag: 'span', parent: container })
+  const replacements = new Map([[createReplacementPattern('skates'), 'something']])
 
-    expect(() => new TextProcessor().processSubtree(cue, new Map(), false)).not.toThrow()
+  it('leaves text inside a caption container unreplaced', () => {
+    const cue = render(
+      `<div class="ytp-caption-window-container">${nest('<span id="cue">get skates</span>', 30)}</div>`,
+      'cue',
+    )
+
+    void new TextProcessor().processSubtree(cue, replacements, false)
+
+    expect(cue.textContent).toBe('get skates')
+    expect(cue.querySelector('span[deadname]')).toBeNull()
   })
 
-  it('still walks a subtree that is not a subtitle', () => {
-    const article = fakeElement({ attributes: { class: 'article-body' } })
-    const paragraph = fakeElement({ tag: 'p', parent: article })
+  it('skips a caption container found while walking the page', () => {
+    document.body.innerHTML = '<p id="p">get skates</p>'
+      + '<div class="player-timedtext"><span id="cue">get skates</span></div>'
 
-    expect(() => new TextProcessor().processSubtree(paragraph, new Map(), false)).toThrow()
+    void new TextProcessor().processSubtree(document.body, replacements, false)
+
+    expect(document.getElementById('p')?.textContent).toBe('get something')
+    expect(document.getElementById('cue')?.textContent).toBe('get skates')
+  })
+
+  it('replaces a page heading that only shares a generic marker name', () => {
+    document.body.innerHTML = '<h2 id="h" class="subtitle-container">get skates</h2>'
+    const heading = document.getElementById('h')
+
+    void new TextProcessor().processSubtree(document.body, replacements, false)
+
+    expect(heading?.textContent).toBe('get something')
+  })
+
+  it('still replaces text that is not a subtitle', () => {
+    const paragraph = render('<article class="article-body"><p id="p">get skates</p></article>', 'p')
+
+    void new TextProcessor().processSubtree(paragraph, replacements, false)
+
+    expect(paragraph.textContent).toBe('get something')
   })
 })

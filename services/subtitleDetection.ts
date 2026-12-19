@@ -14,14 +14,15 @@
  * `subtitle` are not markers; they're too common on article and image captions.
  */
 
-/**
- * Lowercased prefixes matched against each space-separated token of
+/*
+ * Markers are lowercased prefixes matched against each space-separated token of
  * MARKED_ATTRIBUTES. Prefix (not substring) matching stops page classes like
  * `image-caption-overlay` from matching. When adding a site, prefer the
  * player's namespaced marker (e.g. `jw-captions`) over a bare word.
  */
-const SUBTITLE_MARKERS: readonly string[] = [
-  // Generic
+
+/** Generic markers: only count near a `<video>`, since pages reuse these names. */
+const GENERIC_MARKERS: readonly string[] = [
   'timedtext',
   'timed-text',
   'texttrack',
@@ -41,8 +42,10 @@ const SUBTITLE_MARKERS: readonly string[] = [
   'subtitles-container',
   'subtitle-window',
   'subtitles-window',
+]
 
-  // Player-specific
+/** Player-specific markers: namespaced, so they count anywhere. */
+const PLAYER_MARKERS: readonly string[] = [
   'player-timedtext', // Netflix
   'player-captions', // Twitch
   'ytp-caption', // YouTube
@@ -67,36 +70,50 @@ const MARKED_ATTRIBUTES: readonly string[] = [
   'data-purpose',
 ]
 
-/** Ancestor search cap; mutation roots are usually 1–2 levels below the container. */
-const MAX_ANCESTOR_DEPTH = 20
+/**
+ * Built once for native `matches`/`closest`. `^=` matches the first token,
+ * `*=" …"` later ones (space-separated only), `i` ignores case.
+ */
+function buildSelector(markers: readonly string[]): string {
+  return MARKED_ATTRIBUTES.flatMap(attr => markers.flatMap(marker => [
+    `[${attr}^="${marker}" i]`,
+    `[${attr}*=" ${marker}" i]`,
+  ])).join(',')
+}
 
-/** True if the element itself is a subtitle container (TreeWalker skips its subtree). */
-export function isSubtitleElement(element: HTMLElement): boolean {
-  // <track> has no rendered text, but its label/srclang attributes would be processed
-  if (element.tagName.toLowerCase() === 'track') return true
+// <track> has no rendered text, but label/srclang would be processed
+const PLAYER_SELECTOR = `track,${buildSelector(PLAYER_MARKERS)}`
+const GENERIC_SELECTOR = buildSelector(GENERIC_MARKERS)
 
-  for (const attr of MARKED_ATTRIBUTES) {
-    const value = element.getAttribute(attr)
-    if (!value) continue
-    const tokens = value.toLowerCase().split(/\s+/)
-    if (tokens.some(token => SUBTITLE_MARKERS.some(marker => token.startsWith(marker)))) return true
+/** Levels above a generic match to look for its `<video>`; players nest it 1–3 deep. */
+const MAX_PLAYER_DEPTH = 5
+
+/** True if a `<video>` sits within the few ancestors around `element`, i.e. its player. */
+function isNearVideo(element: Element): boolean {
+  let current = element.parentElement
+  for (let depth = 0; current && depth < MAX_PLAYER_DEPTH; depth++) {
+    if (current.querySelector('video')) return true
+    current = current.parentElement
   }
-
   return false
 }
 
+/** True if the element itself is a subtitle container (TreeWalker skips its subtree). */
+export function isSubtitleElement(element: HTMLElement): boolean {
+  return element.matches(PLAYER_SELECTOR)
+    || (element.matches(GENERIC_SELECTOR) && isNearVideo(element))
+}
+
 /**
- * True if the element or an ancestor is a subtitle container. Needed because
- * players swap text inside the container per cue, so mutation roots passed to
- * `processSubtree` are often below the marker element.
+ * True if the element or any ancestor is a subtitle container. Mutation roots
+ * are often below the marker element, since players swap cue text inside it.
  */
 export function isInSubtitleContainer(element: HTMLElement): boolean {
-  let current: HTMLElement | null = element
-  let depth = 0
-  while (current && depth < MAX_ANCESTOR_DEPTH) {
-    if (isSubtitleElement(current)) return true
-    current = current.parentElement
-    depth++
+  if (element.closest(PLAYER_SELECTOR)) return true
+  let generic = element.closest(GENERIC_SELECTOR)
+  while (generic) {
+    if (isNearVideo(generic)) return true
+    generic = generic.parentElement?.closest(GENERIC_SELECTOR) ?? null
   }
   return false
 }
