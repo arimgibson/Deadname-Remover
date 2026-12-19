@@ -19,7 +19,7 @@ function render(html: string, id: string): HTMLElement {
 
 /** Puts `el` in a player wrapper next to a `<video>`, returning `el`. */
 function inPlayer(el: HTMLElement): HTMLElement {
-  const player = element('div')
+  const player = element('div', { class: 'web-player' })
   player.append(element('video'), el)
   document.body.append(player)
   return el
@@ -51,6 +51,21 @@ describe('isSubtitleElement', () => {
     expect(isSubtitleElement(element('div', attributes))).toBe(true)
   })
 
+  it.each([
+    ['space', ' '],
+    ['tab', '\t'],
+    ['newline', '\n'],
+    ['form feed', '\f'],
+    ['carriage return', '\r'],
+  ])('detects a marker after a %s in both detectors', (_name, separator) => {
+    const container = element('div', { class: `overlay${separator}player-timedtext-text-container` })
+    const cue = element('span')
+    container.append(cue)
+
+    expect(isSubtitleElement(container)).toBe(true)
+    expect(isInSubtitleContainer(cue)).toBe(true)
+  })
+
   const genericMarkers = [
     ['Hulu', { class: 'ClosedCaption' }],
     ['a player exposing only a test hook', { 'data-testid': 'closed-caption-text' }],
@@ -71,7 +86,7 @@ describe('isSubtitleElement', () => {
 
   it('ignores a generic marker whose <video> is too far up to be its player', () => {
     const el = render(
-      `<section><video></video>${nest('<div id="c" class="subtitle-container"></div>', 6)}</section>`,
+      `<section class="web-player"><video></video>${nest('<div id="c" class="subtitle-container"></div>', 6)}</section>`,
       'c',
     )
 
@@ -118,7 +133,7 @@ describe('isInSubtitleContainer', () => {
 
   it('detects a cue inside a generic container next to a <video>', () => {
     const cue = render(
-      '<div><video></video><div class="caption-window"><span id="cue">cue</span></div></div>',
+      '<div class="web-player"><video></video><div class="caption-window"><span id="cue">cue</span></div></div>',
       'cue',
     )
 
@@ -127,7 +142,7 @@ describe('isInSubtitleContainer', () => {
 
   it('checks outer generic containers when the nearest one has no <video> nearby', () => {
     const cue = render(
-      '<div><video></video><div class="caption-window">'
+      '<div class="web-player"><video></video><div class="caption-window">'
       + nest('<div class="caption-segment"><span id="cue">cue</span></div>', 6)
       + '</div></div>',
       'cue',
@@ -181,6 +196,23 @@ describe('TextProcessor subtitle handling', () => {
     void new TextProcessor().processSubtree(document.body, replacements, false)
 
     expect(heading?.textContent).toBe('get something')
+  })
+
+  it.each([
+    ['<body>', '', ''],
+    ['<main>', '<main>', '</main>'],
+    ['a <main> named after a player', '<main class="player-page">', '</main>'],
+    ['an app root', '<div id="root">', '</div>'],
+  ])('replaces a heading that shares %s with an unrelated <video>', (_name, open, close) => {
+    const heading = render(
+      `${open}<h2 id="h" class="subtitle-container">get skates</h2>`
+      + `<div class="web-player"><video></video></div>${close}`,
+      'h',
+    )
+
+    void new TextProcessor().processSubtree(document.body, replacements, false)
+
+    expect(heading.textContent).toBe('get something')
   })
 
   it('still replaces text that is not a subtitle', () => {

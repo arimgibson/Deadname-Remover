@@ -15,13 +15,13 @@
  */
 
 /*
- * Markers are lowercased prefixes matched against each space-separated token of
+ * Markers are lowercased prefixes matched against each whitespace-separated token of
  * MARKED_ATTRIBUTES. Prefix (not substring) matching stops page classes like
  * `image-caption-overlay` from matching. When adding a site, prefer the
  * player's namespaced marker (e.g. `jw-captions`) over a bare word.
  */
 
-/** Generic markers: only count near a `<video>`, since pages reuse these names. */
+/** Generic markers: only count inside a video player, since pages reuse these names. */
 const GENERIC_MARKERS: readonly string[] = [
   'timedtext',
   'timed-text',
@@ -71,49 +71,55 @@ const MARKED_ATTRIBUTES: readonly string[] = [
 ]
 
 /**
- * Built once for native `matches`/`closest`. `^=` matches the first token,
- * `*=" …"` later ones (space-separated only), `i` ignores case.
+ * Matches a marker at the start of any token, ignoring case. This runs on every
+ * element, and a regex is far faster here than one long `matches()` selector.
  */
-function buildSelector(markers: readonly string[]): string {
-  return MARKED_ATTRIBUTES.flatMap(attr => markers.flatMap(marker => [
-    `[${attr}^="${marker}" i]`,
-    `[${attr}*=" ${marker}" i]`,
-  ])).join(',')
+function buildMarkerPattern(markers: readonly string[]): RegExp {
+  return new RegExp(`(?:^|[\\t\\n\\f\\r ])(?:${markers.join('|')})`, 'i')
 }
 
-// <track> has no rendered text, but label/srclang would be processed
-const PLAYER_SELECTOR = `track,${buildSelector(PLAYER_MARKERS)}`
-const GENERIC_SELECTOR = buildSelector(GENERIC_MARKERS)
+const PLAYER_PATTERN = buildMarkerPattern(PLAYER_MARKERS)
+const GENERIC_PATTERN = buildMarkerPattern(GENERIC_MARKERS)
 
-/** Levels above a generic match to look for its `<video>`; players nest it 1–3 deep. */
+function hasMarkedAttribute(element: Element, pattern: RegExp): boolean {
+  return MARKED_ATTRIBUTES.some(attr => pattern.test(element.getAttribute(attr) ?? ''))
+}
+
+/** Levels above a generic match to look for its player; players nest it 1–3 deep. */
 const MAX_PLAYER_DEPTH = 5
 
-/** True if a `<video>` sits within the few ancestors around `element`, i.e. its player. */
-function isNearVideo(element: Element): boolean {
+/**
+ * True if a nearby ancestor is named like a player and contains a `<video>`. A
+ * `<video>` alone isn't enough: pages often share a wrapper with an unrelated one.
+ * `<main>` and `<body>` are never the player, whatever they're named.
+ */
+function isInVideoPlayer(element: Element): boolean {
   let current = element.parentElement
   for (let depth = 0; current && depth < MAX_PLAYER_DEPTH; depth++) {
-    if (current.querySelector('video')) return true
+    if (current.matches('main, body')) return false
+    if (hasMarkedAttribute(current, /player/i) && current.querySelector('video')) return true
     current = current.parentElement
   }
   return false
 }
 
 /** True if the element itself is a subtitle container (TreeWalker skips its subtree). */
-export function isSubtitleElement(element: HTMLElement): boolean {
-  return element.matches(PLAYER_SELECTOR)
-    || (element.matches(GENERIC_SELECTOR) && isNearVideo(element))
+export function isSubtitleElement(element: Element): boolean {
+  // <track> has no rendered text, but label/srclang would be processed
+  return element.localName === 'track'
+    || hasMarkedAttribute(element, PLAYER_PATTERN)
+    || (hasMarkedAttribute(element, GENERIC_PATTERN) && isInVideoPlayer(element))
 }
 
 /**
  * True if the element or any ancestor is a subtitle container. Mutation roots
  * are often below the marker element, since players swap cue text inside it.
  */
-export function isInSubtitleContainer(element: HTMLElement): boolean {
-  if (element.closest(PLAYER_SELECTOR)) return true
-  let generic = element.closest(GENERIC_SELECTOR)
-  while (generic) {
-    if (isNearVideo(generic)) return true
-    generic = generic.parentElement?.closest(GENERIC_SELECTOR) ?? null
+export function isInSubtitleContainer(element: Element): boolean {
+  let current: Element | null = element
+  while (current) {
+    if (isSubtitleElement(current)) return true
+    current = current.parentElement
   }
   return false
 }
