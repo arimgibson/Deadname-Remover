@@ -1,4 +1,4 @@
-import type { SettingsKey } from '@/utils/types'
+import type { SettingsKey, UserSettings, CustomHighlightColor } from '@/utils/types'
 
 export const nameKeys = [
   {
@@ -48,16 +48,16 @@ export const generalSettingKeys = [
       'Block the page until all replacements are finished to avoid displaying a deadname before replacement. Can cause slowdowns on lower-end devices.',
   },
   {
-    label: 'Highlight Replaced Names',
-    value: 'highlightReplacedNames',
-    advanced: false,
-    description: 'Highlight replaced names to make them easier to spot.',
-  },
-  {
     label: 'Sync Settings Across Devices',
     value: 'syncSettingsAcrossDevices',
     advanced: false,
     description: 'Sync settings across devices signed into the same browser profile (e.g. Google account).',
+  },
+  {
+    label: 'Highlight Replaced Names',
+    value: 'highlightReplacedNames',
+    advanced: false,
+    description: 'Highlight replaced names to make them easier to spot.',
   },
 ] as const satisfies SettingsKey[]
 
@@ -84,3 +84,21 @@ export const themeKeys = [
     value: 'high-contrast',
   },
 ] as const
+
+export const highlightBackgroundByTheme = {
+  'non-binary': 'linear-gradient(90deg, rgb(255, 244, 48) 0%, white 25%, rgb(156, 89, 209) 50%, white 75%, rgb(255, 244, 48) 100%)',
+  'trans': 'linear-gradient(90deg, rgba(85,205,252) 0%, rgb(247,168,184) 25%, white 50%, rgb(247,168,184) 75%, rgb(85,205,252) 100%)',
+  'high-contrast': 'yellow',
+} as const satisfies Record<UserSettings['theme'], string>
+
+export const defaultHighlightTextColor = 'black'
+
+/**
+ * Current theme's look, so user can tweak from it rather than start from scratch.
+ */
+export function getDefaultCustomHighlightColor(theme: UserSettings['theme']): CustomHighlightColor {
+  return {
+    background: highlightBackgroundByTheme[theme],
+    color: defaultHighlightTextColor,
+  }
+}

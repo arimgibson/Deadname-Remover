@@ -1,6 +1,6 @@
 {
   "name": "Deadname Remover",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "A browser extension that replaces deadnames with chosen names (primarily for transgender and non-binary people).",
   "private": true,
   "type": "module",
@@ -41,32 +41,31 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@iconify-json/material-symbols": "^1.2.89",
+    "@iconify-json/material-symbols": "^1.2.102",
     "@iconify-json/twemoji": "^1.2.5",
     "@onu-ui/preset": "^1.1.5",
-    "@stylistic/eslint-plugin": "^5.10.0",
-    "@types/chrome": "^0.2.7",
-    "@typescript-eslint/parser": "^8.67.0",
+    "@stylistic/eslint-plugin": "^6.1.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "@wxt-dev/module-svelte": "^2.0.5",
     "@wxt-dev/unocss": "^1.0.1",
-    "eslint": "^10.9.0",
-    "eslint-plugin-svelte": "^3.23.0",
-    "globals": "^17.11.0",
-    "svelte": "^5.56.10",
-    "svelte-check": "^4.7.6",
-    "svelte-eslint-parser": "^1.8.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.8.0",
+    "svelte-eslint-parser": "^1.13.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.67.0",
-    "unocss": "^66.8.1",
-    "vitest": "^4.1.11",
-    "wxt": "^0.21.4"
+    "typescript-eslint": "^8.75.0",
+    "unocss": "^66.14.0",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.2",
     "compare-versions": "^6.1.1",
     "microdiff": "^1.6.0",
     "svelte-french-toast": "^1.2.0",
     "text-security": "^3.2.1",
-    "valibot": "^1.4.2"
+    "valibot": "^1.6.0"
   }
 }

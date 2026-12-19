@@ -18,6 +18,7 @@ let previousEnabled: boolean | undefined = undefined
 let previousNames: Names | undefined = undefined
 let previousTheme: UserSettings['theme'] | undefined = undefined
 let previousHighlight: boolean | undefined = undefined
+let previousCustomHighlightColor: UserSettings['customHighlightColor'] | undefined = undefined
 let toggleKeybindingListener: ((event: KeyboardEvent) => void) | null = null
 const siteFiltering = new SiteFiltering()
 
@@ -36,6 +37,7 @@ function cleanupAndReset() {
   previousNames = undefined
   previousTheme = undefined
   previousHighlight = undefined
+  previousCustomHighlightColor = undefined
 }
 
 // Initial load and config changes send a candidate so only the active tab can commit;
@@ -114,27 +116,32 @@ async function configureAndRunProcessor({
     theme: config.theme,
   }, statusMode)
 
-  // Check if names, theme, or highlightReplacedNames have changed
+  // Check if names, theme, highlight, or custom highlight color have changed
   const namesChanged = previousEnabled && haveNamesChanged(previousNames, config.names)
   const themeChanged = previousEnabled && previousTheme !== config.theme
   const highlightChanged = previousEnabled && previousHighlight !== config.highlightReplacedNames
+  const customHighlightColorChanged = previousEnabled && (
+    previousCustomHighlightColor?.background !== config.customHighlightColor?.background
+    || previousCustomHighlightColor?.color !== config.customHighlightColor?.color
+  )
 
   if (namesChanged) {
     await debugLog('names changed, reverting replacements to reapply with new names')
     TextProcessor.revertAllReplacements()
   }
 
-  if (themeChanged) {
-    await debugLog('theme changed, removing style to apply new theme')
+  if (themeChanged || customHighlightColorChanged) {
+    await debugLog('theme or custom highlight color changed, removing style to reapply')
     document.querySelector('style[deadname]')?.remove()
   }
 
   // Always update theme if it changed or on first enable
-  if (!previousEnabled || themeChanged || highlightChanged) {
+  if (!previousEnabled || themeChanged || highlightChanged || customHighlightColorChanged) {
     setStyle({
       document,
       theme: config.theme,
       highlight: config.highlightReplacedNames,
+      customHighlightColor: config.customHighlightColor,
     })
   }
 
@@ -182,6 +189,7 @@ async function configureAndRunProcessor({
   previousNames = config.names
   previousTheme = config.theme
   previousHighlight = config.highlightReplacedNames
+  previousCustomHighlightColor = config.customHighlightColor
 }
 
 export default defineContentScript({

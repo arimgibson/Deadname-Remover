@@ -78,5 +78,6 @@ migrations: {
 ## Notes
 
 - Migrations run automatically when config is loaded and before it's used
+- Configs are also read through `withDefaults`, which fills any missing field (including nested ones) from `defaultSettings`. This covers synced configs saved by an older extension version, which drops fields it doesn't know without changing the storage version
 - See existing migrations in `services/configService.ts` for examples
 - Reference: [WXT's storage plugin documentation](https://wxt.dev/storage)

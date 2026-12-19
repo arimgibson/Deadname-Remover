@@ -33,9 +33,9 @@ export default defineConfig({
       default_popup: 'popup.html',
       default_title: 'Deadname Remover Settings',
     },
-    author: input.browser === 'chrome'
-      ? { email: 'hi@arimgibson.com' }
-      : 'Ari Gibson',
+    // Chrome ignores `author` since Feb 2024 (deprecated in its types), but Firefox still displays it
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    author: input.browser === 'chrome' ? undefined : 'Ari Gibson',
     homepage_url: 'https://github.com/arimgibson/Deadname-Remover',
     offline_enabled: input.browser === 'chrome' ? true : undefined,
   }),
