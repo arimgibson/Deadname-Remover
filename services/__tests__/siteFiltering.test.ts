@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { describe, expect, it, beforeEach } from 'vitest'
 import { normalizeSiteHostname, SiteFiltering } from '../siteFiltering'
 import type { UserSettings } from '@/utils/types'
 
@@ -8,7 +8,7 @@ const mockLocation = {
   pathname: '',
 }
 
-Object.defineProperty(global, 'window', {
+Object.defineProperty(globalThis, 'window', {
   value: {
     location: mockLocation,
   },
@@ -24,6 +24,7 @@ const baseConfigWithoutDefaultAllow: Omit<UserSettings, 'defaultAllowMode'> = {
   highlightReplacedNames: false,
   syncSettingsAcrossDevices: false,
   theme: 'trans',
+  customHighlightColor: null,
   toggleKeybinding: null,
   allowlist: [],
   blocklist: [],
@@ -44,7 +45,6 @@ describe('SiteFiltering', () => {
 
   beforeEach(() => {
     siteFiltering = new SiteFiltering()
-    vi.clearAllMocks()
   })
 
   describe('getMostSpecificMatch', () => {
@@ -411,6 +411,42 @@ describe('SiteFiltering', () => {
     })
 
     describe('URL processing', () => {
+      it.each(['allowlist', 'blocklist'] as const)('should apply the %s to localhost', (list) => {
+        mockLocation.hostname = 'localhost'
+        mockLocation.pathname = '/page'
+
+        const config: UserSettings = {
+          ...baseConfigWithoutDefaultAllow,
+          defaultAllowMode: list === 'blocklist',
+          [list]: ['localhost'],
+        }
+
+        const result = siteFiltering.shouldParseSite({ config })
+
+        expect(result).toEqual({
+          shouldParse: list === 'allowlist',
+          allowMatch: list === 'allowlist' ? 'localhost' : null,
+          blockMatch: list === 'blocklist' ? 'localhost' : null,
+          reason: list === 'allowlist' ? 'allowed_by_allowlist' : 'blocked_by_blocklist',
+        })
+      })
+
+      it.each([
+        { pattern: 'LOCALHOST', hostname: 'localhost', matches: true },
+        { pattern: 'Example.com/admin', hostname: 'example.com', matches: true },
+        { pattern: '*.Example.com', hostname: 'mail.example.com', matches: true },
+        { pattern: 'example.com/Admin', hostname: 'example.com', matches: false },
+      ])('should ignore case in the hostname but not the path for $pattern', ({ pattern, hostname, matches }) => {
+        mockLocation.hostname = hostname
+        mockLocation.pathname = '/admin'
+
+        const result = siteFiltering.shouldParseSite({
+          config: { ...baseConfigWithoutDefaultAllow, defaultAllowMode: false, allowlist: [pattern] },
+        })
+
+        expect(result.allowMatch).toBe(matches ? pattern : null)
+      })
+
       it('should strip www prefix from hostname', () => {
         mockLocation.hostname = 'www.example.com'
         mockLocation.pathname = '/page'

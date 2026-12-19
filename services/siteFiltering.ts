@@ -96,6 +96,9 @@ export class SiteFiltering {
    * @returns true if the site matches the pattern
    */
   private matchesPattern(pattern: string, site: string): boolean {
+    // Browsers always report hostnames in lowercase, but paths are case-sensitive
+    pattern = pattern.replace(/^[^/?#]+/, host => host.toLowerCase())
+
     // Handle wildcard patterns by converting to regex
     if (pattern.includes('*')) {
       return this.matchesWildcardPattern(pattern, site)

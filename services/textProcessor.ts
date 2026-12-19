@@ -1,4 +1,5 @@
 import { getDataKey } from '@/entrypoints/content/utils'
+import { isInSubtitleContainer, isSubtitleElement } from './subtitleDetection'
 import { debugLog } from '@/utils'
 import type { ReplacementsMap } from '@/utils/types'
 
@@ -118,8 +119,12 @@ export class TextProcessor {
     replacements: ReplacementsMap,
     asyncProcessing = true,
   ): Promise<void> | void {
-    // TreeWalker.nextNode() doesn't yield the root — handle it explicitly
-    if (!this.shouldProcessElement(root)) return asyncProcessing ? Promise.resolve() : undefined
+    // TreeWalker.nextNode() doesn't yield the root — handle it explicitly.
+    // The subtitle check walks ancestors here because mutation roots are often
+    // already inside a caption container (see subtitleDetection.ts).
+    if (!this.shouldProcessElement(root) || isInSubtitleContainer(root)) {
+      return asyncProcessing ? Promise.resolve() : undefined
+    }
     this.processElementNode(root, replacements)
     const skipTextUntil: { current: HTMLElement | null } = {
       current: this.isFormOrEditable(root) ? root : null,
@@ -178,8 +183,7 @@ export class TextProcessor {
       replacements.forEach((replacement, pattern) => {
         if (pattern.test(document.title)) {
           document.title = document.title.replace(pattern, match =>
-            caseMatchReplacement(match, replacement),
-          )
+            caseMatchReplacement(match, replacement))
           this.metrics.replacementsMade++
         }
       })
@@ -299,8 +303,7 @@ export class TextProcessor {
           let newValue = value
           replacements.forEach((replacement, pattern) => {
             newValue = newValue.replaceAll(pattern, match =>
-              caseMatchReplacement(match, replacement),
-            )
+              caseMatchReplacement(match, replacement))
           })
 
           if (newValue !== value) {
@@ -319,7 +322,7 @@ export class TextProcessor {
     if (!originalText || !textNode.parentNode) return null
 
     let lastIndex = 0
-    // Create a fragment to hold the text and marks before replacement
+    // Create a fragment to hold the text and replacement spans before replacement
     const fragments = new DocumentFragment()
 
     matches.forEach(({ text, index, replacement }) => {
@@ -330,12 +333,12 @@ export class TextProcessor {
         )
       }
 
-      // Create marked replacement (highlight determined by theme, set in style)
-      const markElement = document.createElement('mark')
-      markElement.setAttribute('deadname', '')
-      markElement.dataset.original = text
-      markElement.textContent = caseMatchReplacement(text, replacement)
-      fragments.appendChild(markElement)
+      // Create span replacement (highlight determined by theme, set in style)
+      const spanElement = document.createElement('span')
+      spanElement.setAttribute('deadname', '')
+      spanElement.dataset.original = text
+      spanElement.textContent = caseMatchReplacement(text, replacement)
+      fragments.appendChild(spanElement)
 
       this.metrics.replacementsMade++
 
@@ -357,12 +360,15 @@ export class TextProcessor {
 
   private shouldProcessElement(element: HTMLElement): boolean {
     return !(
-      (element.tagName.toLowerCase() === 'mark' && element.hasAttribute('deadname'))
+      (element.tagName.toLowerCase() === 'span' && element.hasAttribute('deadname'))
       || element.tagName.toLowerCase() === 'script'
       || element.tagName.toLowerCase() === 'style'
       || element.tagName.toLowerCase() === 'noscript'
       || element.tagName.toLowerCase() === 'template'
       || element.tagName.toLowerCase() === 'svg'
+      // Rejecting here skips the whole subtitle subtree, so only the container
+      // itself needs to match
+      || isSubtitleElement(element)
     )
   }
 
@@ -388,12 +394,12 @@ export class TextProcessor {
       })
     })
 
-    const replacedMarks = document.querySelectorAll('mark[deadname]')
-    replacedMarks.forEach((mark) => {
-      const original = (mark as HTMLElement).dataset.original
+    const replacedSpans = document.querySelectorAll('span[deadname]')
+    replacedSpans.forEach((span) => {
+      const original = (span as HTMLElement).dataset.original
       if (original) {
         const textNode = document.createTextNode(original)
-        mark.parentNode?.replaceChild(textNode, mark)
+        span.parentNode?.replaceChild(textNode, span)
       }
     })
   }
